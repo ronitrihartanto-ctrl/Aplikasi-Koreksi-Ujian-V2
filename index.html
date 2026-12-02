@@ -1,0 +1,2314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Korektor Lembar Jawaban PAS AKM (PG, PGK, B/S, Uraian)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col pb-12">
+
+  <!-- Top Header Navigation -->
+  <header class="bg-indigo-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center space-x-2.5">
+        <div class="p-2 bg-indigo-800 rounded-xl border border-indigo-700">
+          <i data-lucide="scan-line" class="w-6 h-6 text-amber-300"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">KoreksiUjian AKM / PAS</h1>
+          <p id="headerSubtitle" class="text-[11px] text-indigo-200">PG Tunggal (1-20) • PG Kompleks (21-30) • Benar/Salah (31-45) • Uraian (46-50)</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-1.5 sm:space-x-2">
+        <button id="btnTabScan" onclick="switchTab('scan')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-900 shadow-sm transition">
+          <i data-lucide="camera" class="w-4 h-4 inline mr-1"></i> Scan Lembar
+        </button>
+        <button id="btnTabKey" onclick="switchTab('key')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-800 hover:bg-indigo-700 text-white transition">
+          <i data-lucide="key" class="w-4 h-4 inline mr-1"></i> Kunci & Bobot
+        </button>
+        <button id="btnTabHistory" onclick="switchTab('history')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-800 hover:bg-indigo-700 text-white transition">
+          <i data-lucide="list-checks" class="w-4 h-4 inline mr-1"></i> Rekap (<span id="recapBadge">0</span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification / Banner Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 pointer-events-none">
+    <i id="toastIcon" data-lucide="info" class="w-5 h-5 text-indigo-400"></i>
+    <span id="toastMsg" class="text-sm font-medium">Pemberitahuan</span>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 w-full flex-grow">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: SCANNER & HASIL KOREKSI (DEFAULT)  -->
+    <!-- ========================================== -->
+    <section id="tabScanView" class="space-y-6">
+      
+      <!-- Identitas Peserta & Ringkasan Bobot -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <div class="md:col-span-4">
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Peserta</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" id="studentNameInput" oninput="recalculateAllScores()" placeholder="Otomatis terdeteksi / ketik manual" class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium" />
+          </div>
+        </div>
+
+        <div class="md:col-span-3">
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Kelas / Ruang</label>
+          <input type="text" id="studentClassInput" placeholder="Contoh: IX-A / Ruang 02" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium" />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">No. Peserta</label>
+          <input type="text" id="studentNumberInput" placeholder="09-001" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium" />
+        </div>
+
+        <div class="md:col-span-3 flex items-center justify-end gap-2">
+          <button onclick="resetCurrentStudentSheet()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center gap-1" title="Reset Lembar Baru">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Lembar Baru
+          </button>
+          <button onclick="showFormatGuideModal()" class="px-3 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl text-xs font-semibold transition flex items-center gap-1">
+            <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> Panduan Format
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Kolom Kiri: Kamera / Input Gambar (4 Cols) -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-bold text-slate-800 flex items-center gap-2 text-sm sm:text-base">
+                <i data-lucide="camera" class="w-5 h-5 text-indigo-600"></i> Scan Lembar Jawaban
+              </h2>
+              <span id="scanRangeBadge" class="text-[11px] bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full font-bold">No. 1 - 45</span>
+            </div>
+
+            <!-- Viewport Kamera Live / Preview Gambar -->
+            <div class="relative w-full aspect-[3/4] bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center border-2 border-dashed border-slate-300">
+              <!-- Video Live -->
+              <video id="webcamVideo" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+              
+              <!-- Captured / Selected Image Preview -->
+              <img id="imagePreview" alt="Lembar Jawaban" class="hidden w-full h-full object-contain bg-black" />
+
+              <!-- Overlay Grid Guide saat kamera menyala -->
+              <div id="cameraGuideOverlay" class="hidden absolute inset-0 pointer-events-none p-3 flex flex-col justify-between">
+                <div class="border-2 border-amber-400/80 rounded-lg h-full w-full flex items-end justify-center pb-3">
+                  <div id="cameraGuideText" class="bg-black/75 text-amber-300 text-[11px] px-3 py-1.5 rounded-lg text-center backdrop-blur-sm">
+                    Posisikan Bagian I, II, dan III (No 1–45) dalam bingkai tegak lurus
+                  </div>
+                </div>
+              </div>
+
+              <!-- State Kosong Placeholder -->
+              <div id="cameraPlaceholder" class="text-center p-6 text-slate-400 space-y-2">
+                <i data-lucide="file-scan" class="w-12 h-12 mx-auto text-slate-300"></i>
+                <p class="text-xs font-semibold text-slate-300">Scan Halaman 1 Lembar Jawaban</p>
+                <p id="placeholderDesc" class="text-[11px] text-slate-400">Mencakup Identitas, Bagian I (PG 1–20), Bagian II (PGK 21–30), dan Bagian III (B/S 31–45)</p>
+              </div>
+
+              <!-- Loading Scanner Overlay -->
+              <div id="scanLoading" class="hidden absolute inset-0 bg-slate-900/90 backdrop-blur-sm flex flex-col items-center justify-center text-white z-20 p-5 text-center">
+                <div class="relative w-14 h-14 mb-3">
+                  <div class="w-14 h-14 border-4 border-indigo-400/30 border-t-amber-400 rounded-full animate-spin"></div>
+                  <i data-lucide="scan" class="w-6 h-6 text-amber-300 absolute inset-0 m-auto"></i>
+                </div>
+                <p id="scanLoadingTitle" class="font-bold text-sm text-white">Memindai 45 Nomor Objektif...</p>
+                <p class="text-xs text-indigo-200 mt-1">Membaca silang PG, kotak centang, dan Benar/Salah sesuai pengaturan</p>
+              </div>
+            </div>
+
+            <!-- Tombol Kontrol Kamera & Upload -->
+            <div class="mt-4 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btnStartCamera" onclick="startCamera()" class="flex items-center justify-center gap-1.5 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm transition">
+                  <i data-lucide="video" class="w-4 h-4"></i> Buka Kamera
+                </button>
+                <button id="btnCapture" onclick="capturePhoto()" disabled class="flex items-center justify-center gap-1.5 py-2.5 px-3 bg-slate-200 text-slate-400 rounded-xl text-xs font-semibold cursor-not-allowed transition">
+                  <i data-lucide="aperture" class="w-4 h-4"></i> Jepret Foto
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <label class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer border border-slate-200 transition">
+                  <i data-lucide="upload" class="w-4 h-4 text-slate-600"></i> Upload Foto / Galeri
+                  <input type="file" id="fileUploadInput" accept="image/*" class="hidden" onchange="handleFileUpload(event)" />
+                </label>
+                <button id="btnSwitchCam" onclick="switchCameraFacing()" title="Ganti Kamera Depan/Belakang" class="hidden py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- Tombol Eksekusi Scan AI -->
+              <button id="btnExecuteScan" onclick="processExamScan()" disabled class="w-full mt-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center gap-2 cursor-not-allowed">
+                <i data-lucide="sparkles" class="w-5 h-5"></i> Koreksi Otomatis Sekarang
+              </button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Distribusi Bobot Aktif -->
+          <div class="bg-slate-800 text-slate-200 rounded-2xl p-4 text-xs space-y-2 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+              <span class="font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="calculator" class="w-4 h-4 text-amber-400"></i> Konfigurasi Bobot Skor
+              </span>
+              <button onclick="switchTab('key')" class="text-amber-300 hover:underline font-semibold">Ubah</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="bg-slate-700/60 p-2 rounded-lg">
+                <span class="text-slate-400 block">I. PG Tunggal (20)</span>
+                <span id="weightInfoPG" class="font-bold text-white">20 soal × 1 = 20</span>
+              </div>
+              <div class="bg-slate-700/60 p-2 rounded-lg">
+                <span class="text-slate-400 block">II. PG Kompleks (10)</span>
+                <span id="weightInfoPGK" class="font-bold text-white">10 soal × 2 = 20</span>
+              </div>
+              <div class="bg-slate-700/60 p-2 rounded-lg">
+                <span class="text-slate-400 block">III. Benar/Salah (15)</span>
+                <span id="weightInfoBS" class="font-bold text-white">15 soal × 2 = 30</span>
+              </div>
+              <div class="bg-slate-700/60 p-2 rounded-lg">
+                <span class="text-slate-400 block">IV. Uraian (5)</span>
+                <span id="weightInfoEssay" class="font-bold text-white">Maks = 30</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan: Hasil Perhitungan Skor & Rincian 4 Bagian (8 Cols) -->
+        <div class="lg:col-span-8 space-y-4">
+          
+          <!-- Card Skor Ringkasan -->
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                  <i data-lucide="award" class="w-5 h-5 text-indigo-600"></i> Rekapitulasi Nilai Peserta
+                </h2>
+                <p id="resultStudentLabel" class="text-xs text-slate-500 font-medium">Peserta: -</p>
+              </div>
+              <button id="btnSaveResult" onclick="saveToHistory()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                <i data-lucide="bookmark-check" class="w-4 h-4"></i> Simpan ke Rekap Kelas
+              </button>
+            </div>
+
+            <!-- Score Matrix 5 Kolom -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+              <div class="p-3 bg-blue-50 border border-blue-100 rounded-xl">
+                <span id="statLabelPG" class="text-[11px] font-bold text-blue-800 block">I. PG (1-20)</span>
+                <p id="statScorePG" class="text-xl font-black text-blue-700 mt-0.5">0.0</p>
+                <span id="statDetailPG" class="text-[10px] text-blue-600">0/20 Benar</span>
+              </div>
+              <div class="p-3 bg-purple-50 border border-purple-100 rounded-xl">
+                <span id="statLabelPGK" class="text-[11px] font-bold text-purple-800 block">II. PGK (21-30)</span>
+                <p id="statScorePGK" class="text-xl font-black text-purple-700 mt-0.5">0.0</p>
+                <span id="statDetailPGK" class="text-[10px] text-purple-600">0/10 Benar</span>
+              </div>
+              <div class="p-3 bg-amber-50 border border-amber-100 rounded-xl">
+                <span id="statLabelBS" class="text-[11px] font-bold text-amber-800 block">III. B/S (31-45)</span>
+                <p id="statScoreBS" class="text-xl font-black text-amber-700 mt-0.5">0.0</p>
+                <span id="statDetailBS" class="text-[10px] text-amber-600">0/15 Benar</span>
+              </div>
+              <div class="p-3 bg-teal-50 border border-teal-100 rounded-xl">
+                <span id="statLabelEssay" class="text-[11px] font-bold text-teal-800 block">IV. Uraian (46-50)</span>
+                <p id="statScoreEssay" class="text-xl font-black text-teal-700 mt-0.5">0.0</p>
+                <span class="text-[10px] text-teal-600">Skor Manual</span>
+              </div>
+              <div class="col-span-2 sm:col-span-1 p-3 bg-emerald-600 text-white rounded-xl shadow-sm">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-100 block">NILAI AKHIR</span>
+                <p id="statTotalScore" class="text-2xl font-black mt-0.5">0.0</p>
+                <span id="statMaxPossible" class="text-[10px] text-emerald-100">Maks 100</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Navigasi Sub-Bagian Lembar Jawaban -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="filterResultSection('all')" id="btnSecAll" class="px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">Semua Bagian</button>
+                <button onclick="filterResultSection('pg')" id="btnSecPG" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">I. PG (1-20)</button>
+                <button onclick="filterResultSection('pgk')" id="btnSecPGK" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">II. PGK Centang (21-30)</button>
+                <button onclick="filterResultSection('bs')" id="btnSecBS" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">III. Benar/Salah (31-45)</button>
+                <button onclick="filterResultSection('essay')" id="btnSecEssay" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">IV. Uraian (46-50)</button>
+              </div>
+              <span class="text-[11px] text-slate-400 italic">Klik opsi untuk koreksi manual</span>
+            </div>
+
+            <div class="p-4 sm:p-5 space-y-6 max-h-[650px] overflow-y-auto custom-scrollbar">
+
+              <!-- ============================================== -->
+              <!-- BAGIAN I: PILIHAN GANDA TUNGGAL                -->
+              <!-- ============================================== -->
+              <div id="secResultPG" class="space-y-2.5">
+                <div class="bg-slate-800 text-white px-3.5 py-2 rounded-xl flex items-center justify-between">
+                  <span id="titleResultPG" class="font-bold text-xs uppercase tracking-wide">I. Pilihan Ganda Tunggal (Nomor 1 – 20)</span>
+                  <span class="text-[11px] text-slate-300">Pilih 1 huruf (A / B / C / D)</span>
+                </div>
+                <div id="gridResultPG" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                </div>
+              </div>
+
+              <!-- ===================================================== -->
+              <!-- BAGIAN II: PG KOMPLEKS KOTAK CENTANG                  -->
+              <!-- ===================================================== -->
+              <div id="secResultPGK" class="space-y-2.5">
+                <div class="bg-slate-800 text-white px-3.5 py-2 rounded-xl flex items-center justify-between">
+                  <span id="titleResultPGK" class="font-bold text-xs uppercase tracking-wide">II. Pilihan Ganda Kompleks — Kotak Centang (Nomor 21 – 30)</span>
+                  <span id="subtitleResultPGK" class="text-[11px] text-slate-300">Centang pernyataan benar (1 – 4)</span>
+                </div>
+                <div id="gridResultPGK" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                </div>
+              </div>
+
+              <!-- ======================================================= -->
+              <!-- BAGIAN III: PG KOMPLEKS BENAR / SALAH                   -->
+              <!-- ======================================================= -->
+              <div id="secResultBS" class="space-y-2.5">
+                <div class="bg-slate-800 text-white px-3.5 py-2 rounded-xl flex items-center justify-between">
+                  <span id="titleResultBS" class="font-bold text-xs uppercase tracking-wide">III. Pilihan Ganda Kompleks — Benar / Salah (Nomor 31 – 45)</span>
+                  <span id="subtitleResultBS" class="text-[11px] text-slate-300">4 Pernyataan (B / S) per nomor</span>
+                </div>
+                <div id="gridResultBS" class="grid grid-cols-1 xl:grid-cols-3 gap-3">
+                </div>
+              </div>
+
+              <!-- ============================================== -->
+              <!-- BAGIAN IV: URAIAN / ESSAY                      -->
+              <!-- ============================================== -->
+              <div id="secResultEssay" class="space-y-2.5">
+                <div class="bg-slate-800 text-white px-3.5 py-2 rounded-xl flex items-center justify-between">
+                  <span id="titleResultEssay" class="font-bold text-xs uppercase tracking-wide">IV. Uraian / Penyelesaian Masalah (Nomor 46 – 50)</span>
+                  <span class="text-[11px] text-slate-300">Input skor pemeriksaan guru</span>
+                </div>
+                <div id="gridResultEssay" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: PENGATURAN KUNCI JAWABAN & BOBOT    -->
+    <!-- ========================================== -->
+    <section id="tabKeyView" class="hidden space-y-6">
+      
+      <!-- Pengaturan API Key Gemini -->
+      <div class="bg-white p-5 rounded-2xl shadow-sm border-2 border-indigo-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="cpu" class="w-5 h-5 text-indigo-600"></i> Pengaturan Gemini API Key <span class="text-rose-600 text-xs font-extrabold">*WAJIB</span>
+          </h2>
+          <div class="flex items-center gap-2">
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-full text-[11px] font-bold transition flex items-center gap-1 shadow-xs">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Get API Key (Gratis)
+            </a>
+            <span id="apiKeyStatusBadge" class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-rose-100 text-rose-700">Belum Diisi (Wajib)</span>
+          </div>
+        </div>
+        <p class="text-xs text-slate-600">
+          Masukkan <b>Gemini API Key</b> Anda sebelum melakukan pemindaian kamera/foto. Belum punya? Klik tombol <b>Get API Key</b> di atas untuk membuatnya gratis di Google AI Studio, lalu tempel di kolom bawah.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="password" id="cfgApiKeyInput" placeholder="Wajib isi Gemini API Key Anda di sini (AIzaSy...)" class="w-full pl-9 pr-10 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600" title="Tampilkan/Sembunyikan API Key">
+              <i id="eyeApiKeyIcon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <select id="cfgGeminiModelSelect" onchange="saveGeminiModelSelection()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" title="Pilih Model Vision AI">
+            <option value="gemini-3-flash-preview" selected>Model: gemini-3-flash-preview</option>
+            <option value="gemini-3.8-flash">Model: gemini-3.8-flash</option>
+            <option value="gemini-3.1-flash-lite-preview">Model: gemini-3.1-flash-lite-preview</option>
+          </select>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
+            <i data-lucide="sparkles" class="w-4 h-4"></i> Get API Key
+          </a>
+          <button type="button" onclick="saveApiKeyOnly()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-300"></i> Simpan API Key
+          </button>
+        </div>
+      </div>
+
+      <!-- Pengaturan Jumlah Soal & Bobot Penilaian -->
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="sliders" class="w-5 h-5 text-indigo-600"></i> Custom Jumlah Soal & Bobot Penilaian
+          </h2>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-[11px] text-slate-500 self-center mr-1">Preset Cepat:</span>
+            <button type="button" onclick="applyQuestionPreset(20, 10, 15, 5)" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-bold">PAS AKM (20-10-15-5)</button>
+            <button type="button" onclick="applyQuestionPreset(20, 0, 0, 0)" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold">20 PG Saja</button>
+            <button type="button" onclick="applyQuestionPreset(30, 0, 0, 5)" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold">30 PG + 5 Uraian</button>
+            <button type="button" onclick="applyQuestionPreset(40, 0, 0, 5)" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold">40 PG + 5 Uraian</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
+          <div class="p-3 bg-blue-50/60 rounded-xl border border-blue-200 space-y-2">
+            <span class="font-bold text-blue-900 block">I. Pilihan Ganda Tunggal</span>
+            <div>
+              <label class="text-[11px] text-slate-600 block">Jumlah Soal:</label>
+              <input type="number" min="0" max="100" id="cfgCountPG" value="20" class="w-full px-2.5 py-1 bg-white border border-blue-300 rounded-lg font-bold text-blue-800" onchange="handleQuestionCountChange()" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-600 block">Poin / Soal:</label>
+              <input type="number" step="0.5" min="0" id="cfgWeightPG" value="1" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-700" onchange="updateTotalPossiblePreview()" />
+            </div>
+          </div>
+
+          <div class="p-3 bg-purple-50/60 rounded-xl border border-purple-200 space-y-2">
+            <span class="font-bold text-purple-900 block">II. PGK Kotak Centang</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label class="text-[11px] text-slate-600 block">Jml Soal:</label>
+                <input type="number" min="0" max="50" id="cfgCountPGK" value="10" class="w-full px-2 py-1 bg-white border border-purple-300 rounded-lg font-bold text-purple-800" onchange="handleQuestionCountChange()" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-600 block">Jml Pernyataan:</label>
+                <select id="cfgStmtPGK" class="w-full px-1.5 py-1 bg-white border border-purple-300 rounded-lg font-bold text-purple-800" onchange="handleStatementCountChange()">
+                  <option value="1">1 Pern.</option>
+                  <option value="2">2 Pern.</option>
+                  <option value="3">3 Pern.</option>
+                  <option value="4" selected>4 Pern.</option>
+                  <option value="5">5 Pern.</option>
+                  <option value="6">6 Pern.</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-600 block">Poin / Soal:</label>
+              <input type="number" step="0.5" min="0" id="cfgWeightPGK" value="2" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-700" onchange="updateTotalPossiblePreview()" />
+            </div>
+          </div>
+
+          <div class="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-2">
+            <span class="font-bold text-amber-900 block">III. PGK Benar / Salah</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label class="text-[11px] text-slate-600 block">Jml Soal:</label>
+                <input type="number" min="0" max="50" id="cfgCountBS" value="15" class="w-full px-2 py-1 bg-white border border-amber-300 rounded-lg font-bold text-amber-800" onchange="handleQuestionCountChange()" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-600 block">Jml Pernyataan:</label>
+                <select id="cfgStmtBS" class="w-full px-1.5 py-1 bg-white border border-amber-300 rounded-lg font-bold text-amber-800" onchange="handleStatementCountChange()">
+                  <option value="1">1 Pern.</option>
+                  <option value="2">2 Pern.</option>
+                  <option value="3">3 Pern.</option>
+                  <option value="4" selected>4 Pern.</option>
+                  <option value="5">5 Pern.</option>
+                  <option value="6">6 Pern.</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-600 block">Poin / Soal:</label>
+              <input type="number" step="0.5" min="0" id="cfgWeightBS" value="2" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-700" onchange="updateTotalPossiblePreview()" />
+            </div>
+          </div>
+
+          <div class="p-3 bg-teal-50/60 rounded-xl border border-teal-200 space-y-2">
+            <span class="font-bold text-teal-900 block">IV. Uraian / Esai</span>
+            <div>
+              <label class="text-[11px] text-slate-600 block">Jumlah Soal:</label>
+              <input type="number" min="0" max="30" id="cfgCountEssay" value="5" class="w-full px-2.5 py-1 bg-white border border-teal-300 rounded-lg font-bold text-teal-800" onchange="handleQuestionCountChange()" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-600 block">Maks Poin / Soal:</label>
+              <input type="number" step="0.5" min="0" id="cfgWeightEssay" value="6" class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-700" onchange="updateTotalPossiblePreview()" />
+            </div>
+          </div>
+
+          <div class="p-3 bg-indigo-50 rounded-xl border border-indigo-200 flex flex-col justify-between">
+            <div>
+              <label class="font-bold text-indigo-900 block mb-1">Sistem Skoring PGK & B/S</label>
+              <select id="cfgPartialScoring" class="w-full px-2 py-1.5 bg-white border border-indigo-300 rounded-lg font-semibold text-indigo-800 text-[11px]">
+                <option value="partial">Parsial (Proporsional)</option>
+                <option value="strict_box">Parsial per Kotak (Benar/Total Kotak)</option>
+                <option value="exact">Mutlak (Harus Sempurna)</option>
+              </select>
+            </div>
+            <div class="mt-2 pt-2 border-t border-indigo-200">
+              <span id="previewTotalQuestions" class="text-[11px] font-semibold text-indigo-800 block">Total: 50 Soal</span>
+              <span id="previewTotalMaxPoints" class="text-xs font-black text-indigo-700 block">Skor Maks: 100 Poin</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kunci Jawaban Lengkap (Bagian I, II, III) -->
+      <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 id="keyMasterHeaderTitle" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="key" class="w-5 h-5 text-indigo-600"></i> Kunci Jawaban Master (Nomor 1 – 45)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Sesuaikan kunci jawaban sesuai dengan kisi-kisi / naskah soal ujian.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportKeyBackupJSON()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold flex items-center gap-1" title="Unduh file cadangan kunci & bobot">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Backup File (.json)
+            </button>
+            <label class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer" title="Pulihkan kunci dari file backup">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restore File
+              <input type="file" id="importKeyFileInput" accept=".json,application/json" class="hidden" onchange="importKeyBackupJSON(event)" />
+            </label>
+            <button onclick="randomizeAllKeys()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">Simulasi Acak Kunci</button>
+            <button onclick="saveKeySettings()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5">
+              <i data-lucide="save" class="w-4 h-4"></i> Simpan Pengaturan & Kembali
+            </button>
+          </div>
+        </div>
+
+        <!-- Manajemen Profil / Paket Kunci Tersimpan -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="folder-archive" class="w-4 h-4 text-indigo-600"></i> Paket Kunci Jawaban Tersimpan (Ganti Mapel Cepat)
+            </span>
+            <div class="flex items-center gap-1.5 w-full sm:w-auto">
+              <input type="text" id="keyProfileNameInput" placeholder="Nama Paket (misal: MTK Kelas IX)" class="flex-1 sm:w-56 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="button" onclick="saveKeyProfile()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold whitespace-nowrap flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Simpan Paket
+              </button>
+            </div>
+          </div>
+          <div id="savedKeyProfilesList" class="flex flex-wrap gap-2">
+            <!-- Daftar paket kunci tersimpan di-render via JS -->
+          </div>
+        </div>
+
+        <!-- Kunci Bagian I: PG -->
+        <div id="keyBlockPG" class="space-y-2">
+          <h3 id="keyTitlePG" class="font-bold text-xs uppercase tracking-wider text-blue-800 bg-blue-50 px-3 py-2 rounded-lg border border-blue-100">
+            I. Kunci Pilihan Ganda Tunggal (Nomor 1 – 20)
+          </h3>
+          <div id="keyEditorPG" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <!-- Kunci Bagian II: PGK Kotak Centang -->
+        <div id="keyBlockPGK" class="space-y-2">
+          <h3 id="keyTitlePGK" class="font-bold text-xs uppercase tracking-wider text-purple-800 bg-purple-50 px-3 py-2 rounded-lg border border-purple-100">
+            II. Kunci Pilihan Ganda Kompleks — Kotak Centang (Nomor 21 – 30) • Klik semua pernyataan yang benar
+          </h3>
+          <div id="keyEditorPGK" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- Kunci Bagian III: PGK Benar/Salah -->
+        <div id="keyBlockBS" class="space-y-2">
+          <h3 id="keyTitleBS" class="font-bold text-xs uppercase tracking-wider text-amber-800 bg-amber-50 px-3 py-2 rounded-lg border border-amber-100">
+            III. Kunci Pilihan Ganda Kompleks — Benar / Salah (Nomor 31 – 45) • Set B atau S untuk setiap pernyataan
+          </h3>
+          <div id="keyEditorBS" class="grid grid-cols-1 xl:grid-cols-3 gap-3"></div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex justify-end">
+          <button onclick="saveKeySettings()" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center gap-2">
+            <i data-lucide="check" class="w-4 h-4"></i> Terapkan Semua Pengaturan & Kembali ke Scan
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: REKAP NILAI SISWA (HISTORY)         -->
+    <!-- ========================================== -->
+    <section id="tabHistoryView" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="clipboard-list" class="w-5 h-5 text-indigo-600"></i> Rekap Nilai Asesmen Sumatif (PAS)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Rekap lengkap per bagian (PG, PG Kompleks, Benar/Salah, Uraian) dan Nilai Akhir.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="exportHistoryCSV()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i> Ekspor Excel / CSV
+            </button>
+            <button onclick="clearHistory()" class="px-3.5 py-2 bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+              <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus Semua
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabel Rekap Nilai -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left text-xs text-slate-700">
+            <thead class="bg-slate-100 text-slate-800 uppercase font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-3">No</th>
+                <th class="py-3 px-3">No. Peserta</th>
+                <th class="py-3 px-3">Nama Peserta</th>
+                <th class="py-3 px-3">Kelas</th>
+                <th class="py-3 px-3 text-center">I. PG</th>
+                <th class="py-3 px-3 text-center">II. PGK</th>
+                <th class="py-3 px-3 text-center">III. B/S</th>
+                <th class="py-3 px-3 text-center">IV. Uraian</th>
+                <th class="py-3 px-3 text-center">Nilai Akhir</th>
+                <th class="py-3 px-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-100">
+              <!-- Rows injected via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="historyEmpty" class="text-center py-12 text-slate-400">
+          <i data-lucide="inbox" class="w-12 h-12 mx-auto text-slate-300 mb-2"></i>
+          <p class="font-medium text-sm">Belum ada data nilai peserta yang disimpan.</p>
+          <p class="text-xs">Scan lembar jawaban di tab "Scan Lembar" lalu klik "Simpan ke Rekap Kelas".</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Format Lembar Bantuan -->
+  <div id="formatGuideModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl relative">
+      <button onclick="closeFormatGuideModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <h3 class="font-bold text-slate-800 text-base mb-2 flex items-center gap-2">
+        <i data-lucide="file-check" class="w-5 h-5 text-indigo-600"></i> Panduan Format Lembar Jawaban PAS AKM
+      </h3>
+      <p class="text-xs text-slate-600 leading-relaxed mb-3">
+        Aplikasi ini disesuaikan khusus untuk format lembar jawaban 4 bagian:
+      </p>
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs space-y-2.5 text-slate-700">
+        <div>
+          <span class="font-bold text-blue-700">I. Pilihan Ganda Tunggal (No. 1–20):</span>
+          <p class="text-slate-600">4 kolom (1–5, 6–10, 11–15, 16–20). Siswa menyilang (X) satu huruf A, B, C, atau D.</p>
+        </div>
+        <div>
+          <span class="font-bold text-purple-700">II. Pilihan Ganda Kompleks — Kotak Centang (No. 21–30):</span>
+          <p class="text-slate-600">2 kolom (21–25 & 26–30). Siswa memberi tanda centang (✓) pada kotak pernyataan 1, 2, 3, atau 4 (bisa lebih dari satu).</p>
+        </div>
+        <div>
+          <span class="font-bold text-amber-700">III. Pilihan Ganda Kompleks — Benar / Salah (No. 31–45):</span>
+          <p class="text-slate-600">3 kolom (31–35, 36–40, 41–45). Siswa menyilang huruf <b>B</b> atau <b>S</b> untuk Pernyataan 1, 2, 3, dan 4.</p>
+        </div>
+        <div>
+          <span class="font-bold text-teal-700">IV. Uraian / Penyelesaian Masalah (No. 46–50):</span>
+          <p class="text-slate-600">Guru memasukkan poin hasil koreksi uraian nomor 46–50 secara langsung agar otomatis dijumlahkan menjadi Nilai Akhir.</p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end">
+        <button onclick="closeFormatGuideModal()" class="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="hiddenCanvas" class="hidden"></canvas>
+
+  <script>
+    // ==========================================
+    // STATE UTAMA APLIKASI DENGAN CUSTOM SOAL
+    // ==========================================
+    let scoringConfig = {
+      countPG: 20,
+      countPGK: 10,
+      countBS: 15,
+      countEssay: 5,
+      stmtCountPGK: 4,   // Jumlah pernyataan PGK Centang (1 - 6)
+      stmtCountBS: 4,    // Jumlah pernyataan Benar/Salah (1 - 6)
+      weightPG: 1,       // 20 x 1 = 20
+      weightPGK: 2,      // 10 x 2 = 20
+      weightBS: 2,       // 15 x 2 = 30
+      weightEssay: 6,    // 5 x 6 = 30 -> Total = 100
+      partialMode: 'partial' // 'partial' atau 'exact'
+    };
+
+    // Kunci Jawaban Master (diindeks berdasarkan nomor soal aktual 1..N)
+    let masterKeys = {
+      pg: {},   // no -> 'A'|'B'|'C'|'D'
+      pgk: {},  // no -> array of numbers e.g. [1, 3]
+      bs: {}    // no -> array of strings e.g. ['B', 'S', 'B', 'S']
+    };
+
+    // Jawaban Peserta Saat Ini
+    let studentResponses = {
+      pg: {},    // no -> 'A'|'B'|'C'|'D'|'-'
+      pgk: {},   // no -> array of selected numbers e.g. [1, 3]
+      bs: {},    // no -> array of strings e.g. ['B', 'S', '-', 'B']
+      essay: {}, // no -> number (skor guru)
+      confidence: {} // no -> 'high'|'medium'|'low' untuk penanda ragu-ragu hasil scan
+    };
+
+    let customGeminiApiKey = '';
+    let selectedGeminiModel = 'gemini-3-flash-preview';
+    let savedKeyProfiles = [];
+    let examHistory = [];
+    let webcamStream = null;
+    let currentFacingMode = 'environment';
+    let capturedBase64Image = null;
+
+    // ==========================================
+    // HELPER RENTANG NOMOR DINAMIS
+    // ==========================================
+    function getSectionRanges() {
+      const cPG = Math.max(0, parseInt(scoringConfig.countPG) || 0);
+      const cPGK = Math.max(0, parseInt(scoringConfig.countPGK) || 0);
+      const cBS = Math.max(0, parseInt(scoringConfig.countBS) || 0);
+      const cEssay = Math.max(0, parseInt(scoringConfig.countEssay) || 0);
+
+      const startPG = 1;
+      const endPG = startPG + cPG - 1;
+
+      const startPGK = endPG + 1;
+      const endPGK = startPGK + cPGK - 1;
+
+      const startBS = endPGK + 1;
+      const endBS = startBS + cBS - 1;
+
+      const startEssay = endBS + 1;
+      const endEssay = startEssay + cEssay - 1;
+
+      return {
+        cPG, startPG, endPG,
+        cPGK, startPGK, endPGK,
+        cBS, startBS, endBS,
+        cEssay, startEssay, endEssay,
+        totalObjective: cPG + cPGK + cBS,
+        totalAll: cPG + cPGK + cBS + cEssay
+      };
+    }
+
+    function ensureDataStructuresForRanges() {
+      const r = getSectionRanges();
+      const sPGK = Math.max(1, Math.min(6, parseInt(scoringConfig.stmtCountPGK) || 4));
+      const sBS = Math.max(1, Math.min(6, parseInt(scoringConfig.stmtCountBS) || 4));
+
+      for (let i = r.startPG; i <= r.endPG; i++) {
+        if (!masterKeys.pg[i]) masterKeys.pg[i] = ['A', 'B', 'C', 'D'][(i - 1) % 4];
+        if (!studentResponses.pg[i]) studentResponses.pg[i] = '-';
+      }
+      for (let i = r.startPGK; i <= r.endPGK; i++) {
+        if (!Array.isArray(masterKeys.pgk[i])) {
+          masterKeys.pgk[i] = sPGK >= 3 ? [1, 3] : [1];
+        } else {
+          masterKeys.pgk[i] = masterKeys.pgk[i].filter(x => x >= 1 && x <= sPGK);
+        }
+        if (!Array.isArray(studentResponses.pgk[i])) {
+          studentResponses.pgk[i] = [];
+        } else {
+          studentResponses.pgk[i] = studentResponses.pgk[i].filter(x => x >= 1 && x <= sPGK);
+        }
+      }
+      for (let i = r.startBS; i <= r.endBS; i++) {
+        if (!Array.isArray(masterKeys.bs[i])) {
+          masterKeys.bs[i] = Array.from({ length: sBS }, (_, idx) => (idx % 2 === 0 ? 'B' : 'S'));
+        } else {
+          while (masterKeys.bs[i].length < sBS) masterKeys.bs[i].push('B');
+          if (masterKeys.bs[i].length > sBS) masterKeys.bs[i] = masterKeys.bs[i].slice(0, sBS);
+        }
+        if (!Array.isArray(studentResponses.bs[i])) {
+          studentResponses.bs[i] = Array(sBS).fill('-');
+        } else {
+          while (studentResponses.bs[i].length < sBS) studentResponses.bs[i].push('-');
+          if (studentResponses.bs[i].length > sBS) studentResponses.bs[i] = studentResponses.bs[i].slice(0, sBS);
+        }
+      }
+      for (let i = r.startEssay; i <= r.endEssay; i++) {
+        if (typeof studentResponses.essay[i] !== 'number') studentResponses.essay[i] = 0;
+      }
+    }
+
+    // ==========================================
+    // INISIALISASI APLIKASI
+    // ==========================================
+    function initApp() {
+      try {
+        const savedCfg = localStorage.getItem('pas_akm_config_v2');
+        if (savedCfg) scoringConfig = { ...scoringConfig, ...JSON.parse(savedCfg) };
+
+        const savedKeys = localStorage.getItem('pas_akm_keys_v2');
+        if (savedKeys) masterKeys = { ...masterKeys, ...JSON.parse(savedKeys) };
+
+        const savedHist = localStorage.getItem('pas_akm_history_v1');
+        if (savedHist) examHistory = JSON.parse(savedHist);
+
+        const savedApi = localStorage.getItem('pas_akm_gemini_api_key');
+        if (savedApi) customGeminiApiKey = savedApi;
+
+        const savedModel = localStorage.getItem('pas_akm_gemini_model');
+        if (savedModel) selectedGeminiModel = savedModel;
+
+        const savedProfiles = localStorage.getItem('pas_akm_key_profiles_v1');
+        if (savedProfiles) savedKeyProfiles = JSON.parse(savedProfiles);
+      } catch (e) {
+        console.warn('Gagal memuat localStorage:', e);
+      }
+
+      document.getElementById('cfgApiKeyInput').value = customGeminiApiKey;
+      const modelSel = document.getElementById('cfgGeminiModelSelect');
+      if (modelSel) modelSel.value = selectedGeminiModel;
+      updateApiKeyUI();
+
+      ensureDataStructuresForRanges();
+      syncConfigInputs();
+      renderAllResultSections();
+      renderAllKeyEditors();
+      renderSavedKeyProfiles();
+      renderHistoryTable();
+      updateRecapBadge();
+      recalculateAllScores();
+      lucide.createIcons();
+    }
+
+    function updateApiKeyUI() {
+      const badge = document.getElementById('apiKeyStatusBadge');
+      if (!badge) return;
+      if (customGeminiApiKey && customGeminiApiKey.trim().length > 5) {
+        badge.className = "text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-700";
+        badge.innerText = "API Key Aktif & Siap Digunakan";
+      } else {
+        badge.className = "text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-rose-100 text-rose-700";
+        badge.innerText = "Belum Diisi (Wajib)";
+      }
+    }
+
+    function saveApiKeyOnly() {
+      const val = document.getElementById('cfgApiKeyInput').value.trim();
+      if (!val) {
+        showToast("API Key tidak boleh kosong! Silakan masukkan Gemini API Key Anda.", "alert-triangle");
+        document.getElementById('cfgApiKeyInput').focus();
+        return;
+      }
+      customGeminiApiKey = val;
+      localStorage.setItem('pas_akm_gemini_api_key', val);
+      saveGeminiModelSelection(true);
+      updateApiKeyUI();
+      showToast("Gemini API Key & Model berhasil disimpan!", "key-round");
+    }
+
+    function saveGeminiModelSelection(silent = false) {
+      const modelSel = document.getElementById('cfgGeminiModelSelect');
+      if (!modelSel) return;
+      selectedGeminiModel = modelSel.value;
+      localStorage.setItem('pas_akm_gemini_model', selectedGeminiModel);
+      if (!silent) {
+        showToast(`Model AI diubah ke ${selectedGeminiModel}`, "cpu");
+      }
+    }
+
+    function toggleApiKeyVisibility() {
+      const input = document.getElementById('cfgApiKeyInput');
+      const icon = document.getElementById('eyeApiKeyIcon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+
+    function syncConfigInputs() {
+      document.getElementById('cfgCountPG').value = scoringConfig.countPG;
+      document.getElementById('cfgCountPGK').value = scoringConfig.countPGK;
+      document.getElementById('cfgCountBS').value = scoringConfig.countBS;
+      document.getElementById('cfgCountEssay').value = scoringConfig.countEssay;
+      document.getElementById('cfgStmtPGK').value = scoringConfig.stmtCountPGK || 4;
+      document.getElementById('cfgStmtBS').value = scoringConfig.stmtCountBS || 4;
+
+      document.getElementById('cfgWeightPG').value = scoringConfig.weightPG;
+      document.getElementById('cfgWeightPGK').value = scoringConfig.weightPGK;
+      document.getElementById('cfgWeightBS').value = scoringConfig.weightBS;
+      document.getElementById('cfgWeightEssay').value = scoringConfig.weightEssay;
+      document.getElementById('cfgPartialScoring').value = scoringConfig.partialMode || 'partial';
+
+      updateDynamicSectionLabels();
+      updateTotalPossiblePreview();
+    }
+
+    function updateDynamicSectionLabels() {
+      const r = getSectionRanges();
+      const sPGK = scoringConfig.stmtCountPGK || 4;
+      const sBS = scoringConfig.stmtCountBS || 4;
+      const parts = [];
+      if (r.cPG > 0) parts.push(`PG (${r.startPG}-${r.endPG})`);
+      if (r.cPGK > 0) parts.push(`PGK ${sPGK}P (${r.startPGK}-${r.endPGK})`);
+      if (r.cBS > 0) parts.push(`B/S ${sBS}P (${r.startBS}-${r.endBS})`);
+      if (r.cEssay > 0) parts.push(`Uraian (${r.startEssay}-${r.endEssay})`);
+      document.getElementById('headerSubtitle').innerText = parts.join(' • ') || 'Belum ada soal diatur';
+
+      document.getElementById('scanRangeBadge').innerText = r.totalObjective > 0 ? `No. 1 - ${r.totalObjective}` : '0 Soal';
+      document.getElementById('cameraGuideText').innerText = `Posisikan tabel lembar jawaban (No 1–${r.totalObjective}) dalam bingkai tegak lurus`;
+      document.getElementById('placeholderDesc').innerText = `Mencakup Identitas dan soal objektif Nomor 1 – ${r.totalObjective}`;
+      document.getElementById('scanLoadingTitle').innerText = `Memindai ${r.totalObjective} Nomor Objektif...`;
+
+      document.getElementById('weightInfoPG').innerText = `${r.cPG} soal × ${scoringConfig.weightPG} = ${(r.cPG * scoringConfig.weightPG).toFixed(0)}`;
+      document.getElementById('weightInfoPGK').innerText = `${r.cPGK} soal (${sPGK}P) × ${scoringConfig.weightPGK} = ${(r.cPGK * scoringConfig.weightPGK).toFixed(0)}`;
+      document.getElementById('weightInfoBS').innerText = `${r.cBS} soal (${sBS}P) × ${scoringConfig.weightBS} = ${(r.cBS * scoringConfig.weightBS).toFixed(0)}`;
+      document.getElementById('weightInfoEssay').innerText = `${r.cEssay} soal × ${scoringConfig.weightEssay} = ${(r.cEssay * scoringConfig.weightEssay).toFixed(0)}`;
+
+      document.getElementById('statLabelPG').innerText = r.cPG > 0 ? `I. PG (${r.startPG}-${r.endPG})` : 'I. PG (0)';
+      document.getElementById('statLabelPGK').innerText = r.cPGK > 0 ? `II. PGK (${r.startPGK}-${r.endPGK})` : 'II. PGK (0)';
+      document.getElementById('statLabelBS').innerText = r.cBS > 0 ? `III. B/S (${r.startBS}-${r.endBS})` : 'III. B/S (0)';
+      document.getElementById('statLabelEssay').innerText = r.cEssay > 0 ? `IV. Uraian (${r.startEssay}-${r.endEssay})` : 'IV. Uraian (0)';
+
+      document.getElementById('btnSecPG').innerText = `I. PG (${r.cPG})`;
+      document.getElementById('btnSecPGK').innerText = `II. PGK (${r.cPGK})`;
+      document.getElementById('btnSecBS').innerText = `III. B/S (${r.cBS})`;
+      document.getElementById('btnSecEssay').innerText = `IV. Uraian (${r.cEssay})`;
+
+      document.getElementById('btnSecPG').classList.toggle('hidden', r.cPG === 0);
+      document.getElementById('btnSecPGK').classList.toggle('hidden', r.cPGK === 0);
+      document.getElementById('btnSecBS').classList.toggle('hidden', r.cBS === 0);
+      document.getElementById('btnSecEssay').classList.toggle('hidden', r.cEssay === 0);
+
+      document.getElementById('titleResultPG').innerText = `I. Pilihan Ganda Tunggal (Nomor ${r.startPG} – ${r.endPG})`;
+      document.getElementById('titleResultPGK').innerText = `II. Pilihan Ganda Kompleks — Kotak Centang (Nomor ${r.startPGK} – ${r.endPGK})`;
+      document.getElementById('subtitleResultPGK').innerText = `Centang pernyataan benar (1 – ${sPGK})`;
+      document.getElementById('titleResultBS').innerText = `III. Pilihan Ganda Kompleks — Benar / Salah (Nomor ${r.startBS} – ${r.endBS})`;
+      document.getElementById('subtitleResultBS').innerText = `${sBS} Pernyataan (B / S) per nomor`;
+      document.getElementById('titleResultEssay').innerText = `IV. Uraian / Penyelesaian Masalah (Nomor ${r.startEssay} – ${r.endEssay})`;
+
+      document.getElementById('keyMasterHeaderTitle').innerHTML = `<i data-lucide="key" class="w-5 h-5 text-indigo-600"></i> Kunci Jawaban Master (Nomor 1 – ${r.totalObjective})`;
+      document.getElementById('keyTitlePG').innerText = `I. Kunci Pilihan Ganda Tunggal (Nomor ${r.startPG} – ${r.endPG})`;
+      document.getElementById('keyTitlePGK').innerText = `II. Kunci Pilihan Ganda Kompleks — Kotak Centang (Nomor ${r.startPGK} – ${r.endPGK}) • Klik semua pernyataan benar (1 – ${sPGK})`;
+      document.getElementById('keyTitleBS').innerText = `III. Kunci Pilihan Ganda Kompleks — Benar / Salah (Nomor ${r.startBS} – ${r.endBS}) • Set B atau S untuk ${sBS} pernyataan`;
+    }
+
+    function applyQuestionPreset(cPG, cPGK, cBS, cEssay) {
+      document.getElementById('cfgCountPG').value = cPG;
+      document.getElementById('cfgCountPGK').value = cPGK;
+      document.getElementById('cfgCountBS').value = cBS;
+      document.getElementById('cfgCountEssay').value = cEssay;
+
+      if (cPG === 20 && cPGK === 10 && cBS === 15 && cEssay === 5) {
+        document.getElementById('cfgWeightPG').value = 1;
+        document.getElementById('cfgWeightPGK').value = 2;
+        document.getElementById('cfgWeightBS').value = 2;
+        document.getElementById('cfgWeightEssay').value = 6;
+      } else if (cPG === 20 && cPGK === 0 && cBS === 0 && cEssay === 0) {
+        document.getElementById('cfgWeightPG').value = 5;
+      } else if (cPG === 30 && cPGK === 0 && cBS === 0 && cEssay === 5) {
+        document.getElementById('cfgWeightPG').value = 2;
+        document.getElementById('cfgWeightEssay').value = 8;
+      } else if (cPG === 40 && cPGK === 0 && cBS === 0 && cEssay === 5) {
+        document.getElementById('cfgWeightPG').value = 2;
+        document.getElementById('cfgWeightEssay').value = 4;
+      }
+
+      handleQuestionCountChange();
+      showToast(`Preset diterapkan: ${cPG} PG, ${cPGK} PGK, ${cBS} B/S, ${cEssay} Uraian.`, "sliders");
+    }
+
+    function handleQuestionCountChange() {
+      scoringConfig.countPG = Math.max(0, parseInt(document.getElementById('cfgCountPG').value) || 0);
+      scoringConfig.countPGK = Math.max(0, parseInt(document.getElementById('cfgCountPGK').value) || 0);
+      scoringConfig.countBS = Math.max(0, parseInt(document.getElementById('cfgCountBS').value) || 0);
+      scoringConfig.countEssay = Math.max(0, parseInt(document.getElementById('cfgCountEssay').value) || 0);
+
+      ensureDataStructuresForRanges();
+      updateDynamicSectionLabels();
+      updateTotalPossiblePreview();
+      renderAllKeyEditors();
+      renderAllResultSections();
+      recalculateAllScores();
+      lucide.createIcons();
+    }
+
+    function handleStatementCountChange() {
+      scoringConfig.stmtCountPGK = Math.max(1, Math.min(6, parseInt(document.getElementById('cfgStmtPGK').value) || 4));
+      scoringConfig.stmtCountBS = Math.max(1, Math.min(6, parseInt(document.getElementById('cfgStmtBS').value) || 4));
+
+      ensureDataStructuresForRanges();
+      updateDynamicSectionLabels();
+      renderAllKeyEditors();
+      renderAllResultSections();
+      recalculateAllScores();
+      lucide.createIcons();
+    }
+
+    function updateTotalPossiblePreview() {
+      const r = getSectionRanges();
+      const wPG = parseFloat(document.getElementById('cfgWeightPG').value) || 0;
+      const wPGK = parseFloat(document.getElementById('cfgWeightPGK').value) || 0;
+      const wBS = parseFloat(document.getElementById('cfgWeightBS').value) || 0;
+      const wEssay = parseFloat(document.getElementById('cfgWeightEssay').value) || 0;
+      const maxPts = (r.cPG * wPG) + (r.cPGK * wPGK) + (r.cBS * wBS) + (r.cEssay * wEssay);
+
+      document.getElementById('previewTotalQuestions').innerText = `Total: ${r.totalAll} Soal (${r.totalObjective} Objektif)`;
+      document.getElementById('previewTotalMaxPoints').innerText = `Skor Maks: ${maxPts.toFixed(1)} Poin`;
+    }
+
+    // ==========================================
+    // NAVIGASI TAB & FILTER BAGIAN
+    // ==========================================
+    function switchTab(tab) {
+      document.getElementById('tabScanView').classList.add('hidden');
+      document.getElementById('tabKeyView').classList.add('hidden');
+      document.getElementById('tabHistoryView').classList.add('hidden');
+
+      ['btnTabScan', 'btnTabKey', 'btnTabHistory'].forEach(id => {
+        const btn = document.getElementById(id);
+        btn.classList.remove('bg-white', 'text-indigo-900', 'shadow-sm');
+        btn.classList.add('bg-indigo-800', 'text-white');
+      });
+
+      if (tab === 'scan') {
+        document.getElementById('tabScanView').classList.remove('hidden');
+        document.getElementById('btnTabScan').classList.add('bg-white', 'text-indigo-900', 'shadow-sm');
+        document.getElementById('btnTabScan').classList.remove('bg-indigo-800', 'text-white');
+        renderAllResultSections();
+        recalculateAllScores();
+      } else if (tab === 'key') {
+        document.getElementById('tabKeyView').classList.remove('hidden');
+        document.getElementById('btnTabKey').classList.add('bg-white', 'text-indigo-900', 'shadow-sm');
+        document.getElementById('btnTabKey').classList.remove('bg-indigo-800', 'text-white');
+        renderAllKeyEditors();
+        renderSavedKeyProfiles();
+      } else if (tab === 'history') {
+        document.getElementById('tabHistoryView').classList.remove('hidden');
+        document.getElementById('btnTabHistory').classList.add('bg-white', 'text-indigo-900', 'shadow-sm');
+        document.getElementById('btnTabHistory').classList.remove('bg-indigo-800', 'text-white');
+        renderHistoryTable();
+      }
+      lucide.createIcons();
+    }
+
+    function filterResultSection(sec) {
+      const r = getSectionRanges();
+      const map = {
+        pg: { el: 'secResultPG', visible: r.cPG > 0 },
+        pgk: { el: 'secResultPGK', visible: r.cPGK > 0 },
+        bs: { el: 'secResultBS', visible: r.cBS > 0 },
+        essay: { el: 'secResultEssay', visible: r.cEssay > 0 }
+      };
+
+      ['btnSecAll', 'btnSecPG', 'btnSecPGK', 'btnSecBS', 'btnSecEssay'].forEach(id => {
+        const b = document.getElementById(id);
+        b.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100";
+      });
+
+      const activeBtnId = sec === 'all' ? 'btnSecAll' : 'btnSec' + sec.toUpperCase();
+      if (sec === 'essay') document.getElementById('btnSecEssay').className = "px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white";
+      else document.getElementById(activeBtnId).className = "px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white";
+
+      Object.keys(map).forEach(k => {
+        const item = map[k];
+        if (!item.visible) {
+          document.getElementById(item.el).classList.add('hidden');
+        } else if (sec === 'all' || sec === k) {
+          document.getElementById(item.el).classList.remove('hidden');
+        } else {
+          document.getElementById(item.el).classList.add('hidden');
+        }
+      });
+      updateDynamicSectionLabels();
+    }
+
+    // ==========================================
+    // KAMERA & UPLOAD FOTO LEMBAR JAWABAN
+    // ==========================================
+    async function startCamera() {
+      try {
+        if (webcamStream) {
+          webcamStream.getTracks().forEach(track => track.stop());
+        }
+
+        const constraints = {
+          video: {
+            facingMode: currentFacingMode,
+            width: { ideal: 1920 },
+            height: { ideal: 2560 }
+          },
+          audio: false
+        };
+
+        webcamStream = await navigator.mediaDevices.getUserMedia(constraints);
+        const videoEl = document.getElementById('webcamVideo');
+        videoEl.srcObject = webcamStream;
+
+        videoEl.classList.remove('hidden');
+        document.getElementById('imagePreview').classList.add('hidden');
+        document.getElementById('cameraPlaceholder').classList.add('hidden');
+        document.getElementById('cameraGuideOverlay').classList.remove('hidden');
+        document.getElementById('btnSwitchCam').classList.remove('hidden');
+
+        const btnCap = document.getElementById('btnCapture');
+        btnCap.disabled = false;
+        btnCap.classList.remove('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
+        btnCap.classList.add('bg-amber-500', 'hover:bg-amber-600', 'text-slate-900', 'shadow-md');
+
+        document.getElementById('btnStartCamera').innerHTML = `<i data-lucide="video" class="w-4 h-4"></i> Kamera Aktif`;
+        lucide.createIcons();
+        showToast("Kamera aktif. Posisikan lembar jawaban PAS di dalam kotak.", "camera");
+      } catch (err) {
+        console.error("Camera error:", err);
+        showToast("Gagal mengakses kamera. Gunakan tombol Upload Foto / Galeri.", "alert-circle");
+      }
+    }
+
+    function switchCameraFacing() {
+      currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+      startCamera();
+    }
+
+    function capturePhoto() {
+      const videoEl = document.getElementById('webcamVideo');
+      if (!videoEl.srcObject) return;
+
+      const canvas = document.getElementById('hiddenCanvas');
+      const maxDim = 2400;
+      let w = videoEl.videoWidth;
+      let h = videoEl.videoHeight;
+
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.filter = 'contrast(1.18) brightness(1.02)';
+      ctx.drawImage(videoEl, 0, 0, w, h);
+      ctx.filter = 'none';
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+      capturedBase64Image = dataUrl.split(',')[1];
+
+      const imgPreview = document.getElementById('imagePreview');
+      imgPreview.src = dataUrl;
+      imgPreview.classList.remove('hidden');
+
+      videoEl.classList.add('hidden');
+      document.getElementById('cameraGuideOverlay').classList.add('hidden');
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(track => track.stop());
+      }
+
+      enableScanButton();
+      showToast("Foto lembar jawaban siap dipindai!", "check-circle");
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.getElementById('hiddenCanvas');
+          const maxDim = 2400;
+          let w = img.width;
+          let h = img.height;
+
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.filter = 'contrast(1.18) brightness(1.02)';
+          ctx.drawImage(img, 0, 0, w, h);
+          ctx.filter = 'none';
+
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.94);
+          capturedBase64Image = compressedDataUrl.split(',')[1];
+
+          const imgPreview = document.getElementById('imagePreview');
+          imgPreview.src = compressedDataUrl;
+          imgPreview.classList.remove('hidden');
+
+          document.getElementById('webcamVideo').classList.add('hidden');
+          document.getElementById('cameraPlaceholder').classList.add('hidden');
+          document.getElementById('cameraGuideOverlay').classList.add('hidden');
+          if (webcamStream) {
+            webcamStream.getTracks().forEach(track => track.stop());
+          }
+
+          enableScanButton();
+          showToast("Gambar berhasil dimuat dan siap dikoreksi.", "image");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function enableScanButton() {
+      const btn = document.getElementById('btnExecuteScan');
+      btn.disabled = false;
+      btn.classList.remove('cursor-not-allowed');
+    }
+
+    function resetCurrentStudentSheet() {
+      const r = getSectionRanges();
+      const sBS = scoringConfig.stmtCountBS || 4;
+      document.getElementById('studentNameInput').value = '';
+      document.getElementById('studentClassInput').value = '';
+      document.getElementById('studentNumberInput').value = '';
+      studentResponses.confidence = {};
+
+      for (let i = r.startPG; i <= r.endPG; i++) studentResponses.pg[i] = '-';
+      for (let i = r.startPGK; i <= r.endPGK; i++) studentResponses.pgk[i] = [];
+      for (let i = r.startBS; i <= r.endBS; i++) studentResponses.bs[i] = Array(sBS).fill('-');
+      for (let i = r.startEssay; i <= r.endEssay; i++) studentResponses.essay[i] = 0;
+
+      renderAllResultSections();
+      recalculateAllScores();
+      showToast("Lembar dikosongkan untuk peserta berikutnya.", "rotate-ccw");
+    }
+
+    // ==========================================
+    // PEMINDAIAN VISION AI (GEMINI MULTIMODAL)
+    // ==========================================
+    async function processExamScan() {
+      if (!customGeminiApiKey || customGeminiApiKey.trim() === '') {
+        showToast("API Key wajib diisi! Silakan masukkan Gemini API Key Anda terlebih dahulu.", "alert-triangle");
+        switchTab('key');
+        setTimeout(() => {
+          document.getElementById('cfgApiKeyInput').focus();
+        }, 150);
+        return;
+      }
+
+      if (!capturedBase64Image) {
+        showToast("Silakan ambil foto atau upload lembar jawaban terlebih dahulu.", "alert-triangle");
+        return;
+      }
+
+      const loadingEl = document.getElementById('scanLoading');
+      const btnScan = document.getElementById('btnExecuteScan');
+      loadingEl.classList.remove('hidden');
+      btnScan.disabled = true;
+
+      try {
+        const r = getSectionRanges();
+        const sPGK = scoringConfig.stmtCountPGK || 4;
+        const sBS = scoringConfig.stmtCountBS || 4;
+        const pgkNums = Array.from({ length: sPGK }, (_, i) => i + 1).join(', ');
+        const bsNums = Array.from({ length: sBS }, (_, i) => i + 1).join(', ');
+
+        const promptText = `Anda adalah sistem OMR (Optical Mark Recognition) akurasi tinggi khusus untuk memeriksa Lembar Jawaban Asesmen Sumatif (PAS / AKM).
+Teliti setiap baris, kolom, kotak centang, dan huruf B/S secara cermat sebelum memutuskan jawaban siswa.
+
+STRUKTUR LEMBAR JAWABAN AKTIF:
+0. HEADER IDENTITAS:
+   - Baca tulisan tangan pada bagian "Nama Peserta", "Kelas / Ruang", dan "No. Peserta" jika terlihat jelas.
+
+1. BAGIAN I: PILIHAN GANDA TUNGGAL (${r.cPG > 0 ? `Nomor ${r.startPG} sampai ${r.endPG}` : 'TIDAK ADA / 0 SOAL'}):
+   - Tersusun per kolom (misal kolom 1–5, 6–10, 11–15, 16–20).
+   - Tiap nomor memiliki pilihan A, B, C, atau D.
+   - Periksa huruf mana yang dicoret/disilang (X) atau dihitamkan. Jika kosong atau ganda (2 huruf disilang tanpa coretan koreksi), kembalikan "-".
+
+2. BAGIAN II: PILIHAN GANDA KOMPLEKS — KOTAK CENTANG (${r.cPGK > 0 ? `Nomor ${r.startPGK} sampai ${r.endPGK}` : 'TIDAK ADA / 0 SOAL'}):
+   - Tersusun dalam kolom kiri dan kanan (misal kiri 21–25, kanan 26–30).
+   - Pada setiap baris nomor soal terdapat ${sPGK} kotak kecil berlabel angka: [${pgkNums}].
+   - METODE PEMERIKSAAN TELITI:
+     * Periksa satu per satu kotak dari angka 1 sampai ${sPGK} pada baris nomor tersebut!
+     * Deteksi tanda centang (✓), tanda silang (X), arsiran, atau goresan pulpen/pensil di dalam maupun sedikit menyentuh bingkai kotak.
+     * HATI-HATI: Jangan tertukar antara kotak sebelah kiri dan kanannya. Pastikan angka label di sebelah kanan kotak sesuai dengan kotak yang dicentang!
+     * Jika sebuah kotak memiliki coretan pembatalan yang jelas, abaikan kotak tersebut.
+     * Kembalikan array angka (1 sampai ${sPGK}) yang benar-benar dicentang. Jika tidak ada kotak yang dicentang, kembalikan array kosong [].
+
+3. BAGIAN III: PILIHAN GANDA KOMPLEKS — BENAR / SALAH (${r.cBS > 0 ? `Nomor ${r.startBS} sampai ${r.endBS}` : 'TIDAK ADA / 0 SOAL'}):
+   - Tersusun dalam beberapa kolom tabel (misal kolom kiri 31–35, tengah 36–40, kanan 41–45).
+   - Pada setiap baris nomor soal terdapat ${sBS} kolom pernyataan: Pern. ${bsNums}.
+   - Di bawah setiap kolom Pernyataan terdapat pasangan huruf "B" (kiri) dan "S" (kanan).
+   - METODE PEMERIKSAAN TELITI:
+     * Periksa secara berurutan dari Pernyataan 1 sampai Pernyataan ${sBS} untuk setiap nomor soal.
+     * Lihat apakah tanda silang (X), lingkaran, centang, atau coretan berada tepat di atas huruf "B" atau huruf "S".
+     * Jika tidak ada tanda pada salah satu huruf di pernyataan tersebut, isi "-" untuk pernyataan itu.
+     * Panjang array statements untuk setiap nomor HARUS tepat ${sBS} elemen!
+
+4. PENILAIAN KEYAKINAN (CONFIDENCE):
+   - Untuk setiap nomor di bagian II dan III, tentukan tingkat keyakinan: "high" (tanda sangat jelas), "medium" (tanda tipis/agak miring), atau "low" (ada coretan ganda / tanda ambigu di antara dua pilihan sehingga perlu dicek guru).
+
+Kembalikan HANYA JSON valid sesuai schema yang ditentukan.`;
+
+        const responseSchema = {
+          type: "OBJECT",
+          properties: {
+            studentName: { type: "STRING" },
+            studentClass: { type: "STRING" },
+            studentNumber: { type: "STRING" },
+            pgAnswers: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  no: { type: "INTEGER" },
+                  ans: { type: "STRING", enum: ["A", "B", "C", "D", "-"] }
+                },
+                required: ["no", "ans"]
+              }
+            },
+            pgkAnswers: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  no: { type: "INTEGER" },
+                  visualNote: { type: "STRING" },
+                  confidence: { type: "STRING", enum: ["high", "medium", "low"] },
+                  selected: {
+                    type: "ARRAY",
+                    items: { type: "INTEGER" }
+                  }
+                },
+                required: ["no", "selected", "confidence"]
+              }
+            },
+            bsAnswers: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  no: { type: "INTEGER" },
+                  visualNote: { type: "STRING" },
+                  confidence: { type: "STRING", enum: ["high", "medium", "low"] },
+                  statements: {
+                    type: "ARRAY",
+                    items: { type: "STRING", enum: ["B", "S", "-"] }
+                  }
+                },
+                required: ["no", "statements", "confidence"]
+              }
+            }
+          },
+          required: ["pgAnswers", "pgkAnswers", "bsAnswers"]
+        };
+
+        const activeApiKey = customGeminiApiKey.trim();
+        const activeModel = (document.getElementById('cfgGeminiModelSelect')?.value || selectedGeminiModel || 'gemini-3-flash-preview').trim();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${activeApiKey}`;
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: promptText },
+                { inlineData: { mimeType: "image/jpeg", data: capturedBase64Image } }
+              ]
+            }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: responseSchema,
+              temperature: 0.0
+            }
+          })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`HTTP ${response.status}: ${errText}`);
+        }
+
+        const data = await response.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error("Respons AI kosong.");
+
+        const parsed = JSON.parse(rawText);
+
+        if (parsed.studentName && parsed.studentName.trim().length > 1) {
+          document.getElementById('studentNameInput').value = parsed.studentName.trim();
+        }
+        if (parsed.studentClass && parsed.studentClass.trim().length > 0) {
+          document.getElementById('studentClassInput').value = parsed.studentClass.trim();
+        }
+        if (parsed.studentNumber && parsed.studentNumber.trim().length > 0) {
+          document.getElementById('studentNumberInput').value = parsed.studentNumber.trim();
+        }
+
+        studentResponses.confidence = {};
+
+        for (let i = r.startPG; i <= r.endPG; i++) studentResponses.pg[i] = '-';
+        if (Array.isArray(parsed.pgAnswers)) {
+          parsed.pgAnswers.forEach(item => {
+            if (item.no >= r.startPG && item.no <= r.endPG && ['A', 'B', 'C', 'D', '-'].includes(item.ans)) {
+              studentResponses.pg[item.no] = item.ans;
+            }
+          });
+        }
+
+        for (let i = r.startPGK; i <= r.endPGK; i++) studentResponses.pgk[i] = [];
+        if (Array.isArray(parsed.pgkAnswers)) {
+          parsed.pgkAnswers.forEach(item => {
+            if (item.no >= r.startPGK && item.no <= r.endPGK && Array.isArray(item.selected)) {
+              const validNums = [...new Set(item.selected.filter(n => n >= 1 && n <= sPGK))].sort((a, b) => a - b);
+              studentResponses.pgk[item.no] = validNums;
+              if (item.confidence) studentResponses.confidence[item.no] = item.confidence;
+            }
+          });
+        }
+
+        for (let i = r.startBS; i <= r.endBS; i++) studentResponses.bs[i] = Array(sBS).fill('-');
+        if (Array.isArray(parsed.bsAnswers)) {
+          parsed.bsAnswers.forEach(item => {
+            if (item.no >= r.startBS && item.no <= r.endBS && Array.isArray(item.statements)) {
+              const cleanStmts = Array.from({ length: sBS }, (_, idx) => {
+                const v = (item.statements[idx] || '-').toUpperCase();
+                return ['B', 'S', '-'].includes(v) ? v : '-';
+              });
+              studentResponses.bs[item.no] = cleanStmts;
+              if (item.confidence) studentResponses.confidence[item.no] = item.confidence;
+            }
+          });
+        }
+
+        renderAllResultSections();
+        recalculateAllScores();
+
+        const lowConfCount = Object.values(studentResponses.confidence).filter(c => c === 'low').length;
+        if (lowConfCount > 0) {
+          showToast(`Scan selesai! Ada ${lowConfCount} nomor ditandai ⚠️ (tanda ragu/coretan), silakan cek.`, "alert-triangle");
+        } else {
+          showToast("Scan lembar jawaban selesai dengan akurasi tinggi!", "check-circle");
+        }
+      } catch (err) {
+        console.error("Scan failed:", err);
+        showToast("Gagal memindai: " + err.message, "alert-circle");
+      } finally {
+        loadingEl.classList.add('hidden');
+        btnScan.disabled = false;
+      }
+    }
+
+    // ==========================================
+    // PERHITUNGAN SKOR LENGKAP (PG, PGK, BS, URAIAN)
+    // ==========================================
+    function calculateDetailedScores() {
+      const r = getSectionRanges();
+      const sPGK = scoringConfig.stmtCountPGK || 4;
+      const sBS = scoringConfig.stmtCountBS || 4;
+      let correctCountPG = 0;
+      let scorePG = 0;
+
+      for (let i = r.startPG; i <= r.endPG; i++) {
+        const ans = studentResponses.pg[i] || '-';
+        const key = masterKeys.pg[i];
+        if (ans !== '-' && ans === key) {
+          correctCountPG++;
+          scorePG += scoringConfig.weightPG;
+        }
+      }
+
+      let fullCorrectPGK = 0;
+      let scorePGK = 0;
+      for (let i = r.startPGK; i <= r.endPGK; i++) {
+        const ansArr = Array.isArray(studentResponses.pgk[i]) ? studentResponses.pgk[i] : [];
+        const keyArr = Array.isArray(masterKeys.pgk[i]) ? masterKeys.pgk[i] : [];
+
+        const isExact = ansArr.length === keyArr.length && keyArr.every(k => ansArr.includes(k));
+        if (isExact && keyArr.length > 0) {
+          fullCorrectPGK++;
+          scorePGK += scoringConfig.weightPGK;
+        } else if (scoringConfig.partialMode === 'strict_box') {
+          let matchedBoxes = 0;
+          for (let box = 1; box <= sPGK; box++) {
+            const studentChecked = ansArr.includes(box);
+            const keyChecked = keyArr.includes(box);
+            if (studentChecked === keyChecked) matchedBoxes++;
+          }
+          if (ansArr.length > 0) {
+            scorePGK += (matchedBoxes / sPGK) * scoringConfig.weightPGK;
+          }
+        } else if (scoringConfig.partialMode === 'partial' && keyArr.length > 0) {
+          let rightPicks = 0;
+          let wrongPicks = 0;
+          ansArr.forEach(a => {
+            if (keyArr.includes(a)) rightPicks++;
+            else wrongPicks++;
+          });
+          const ratio = Math.max(0, (rightPicks - wrongPicks) / keyArr.length);
+          scorePGK += ratio * scoringConfig.weightPGK;
+        }
+      }
+
+      let fullCorrectBS = 0;
+      let scoreBS = 0;
+      for (let i = r.startBS; i <= r.endBS; i++) {
+        const ansStmts = Array.isArray(studentResponses.bs[i]) ? studentResponses.bs[i] : Array(sBS).fill('-');
+        const keyStmts = Array.isArray(masterKeys.bs[i]) ? masterKeys.bs[i] : Array(sBS).fill('B');
+
+        let matchCount = 0;
+        for (let s = 0; s < sBS; s++) {
+          if (ansStmts[s] !== '-' && ansStmts[s] === keyStmts[s]) {
+            matchCount++;
+          }
+        }
+
+        if (matchCount === sBS) {
+          fullCorrectBS++;
+          scoreBS += scoringConfig.weightBS;
+        } else if (scoringConfig.partialMode === 'partial' || scoringConfig.partialMode === 'strict_box') {
+          scoreBS += (matchCount / sBS) * scoringConfig.weightBS;
+        }
+      }
+
+      let scoreEssay = 0;
+      for (let i = r.startEssay; i <= r.endEssay; i++) {
+        const val = parseFloat(studentResponses.essay[i]) || 0;
+        scoreEssay += Math.min(scoringConfig.weightEssay, Math.max(0, val));
+      }
+
+      const maxPossible = (r.cPG * scoringConfig.weightPG) +
+                          (r.cPGK * scoringConfig.weightPGK) +
+                          (r.cBS * scoringConfig.weightBS) +
+                          (r.cEssay * scoringConfig.weightEssay);
+
+      const totalScore = scorePG + scorePGK + scoreBS + scoreEssay;
+
+      return {
+        ranges: r,
+        correctCountPG,
+        scorePG,
+        fullCorrectPGK,
+        scorePGK,
+        fullCorrectBS,
+        scoreBS,
+        scoreEssay,
+        totalScore,
+        maxPossible
+      };
+    }
+
+    function recalculateAllScores() {
+      const res = calculateDetailedScores();
+      const r = res.ranges;
+      const nameVal = document.getElementById('studentNameInput').value.trim() || '-';
+      const classVal = document.getElementById('studentClassInput').value.trim() || '-';
+
+      document.getElementById('resultStudentLabel').innerText = `Peserta: ${nameVal} (${classVal})`;
+      document.getElementById('statScorePG').innerText = res.scorePG.toFixed(1);
+      document.getElementById('statDetailPG').innerText = `${res.correctCountPG}/${r.cPG} Benar`;
+
+      document.getElementById('statScorePGK').innerText = res.scorePGK.toFixed(1);
+      document.getElementById('statDetailPGK').innerText = `${res.fullCorrectPGK}/${r.cPGK} Tepat`;
+
+      document.getElementById('statScoreBS').innerText = res.scoreBS.toFixed(1);
+      document.getElementById('statDetailBS').innerText = `${res.fullCorrectBS}/${r.cBS} Tepat`;
+
+      document.getElementById('statScoreEssay').innerText = res.scoreEssay.toFixed(1);
+      document.getElementById('statTotalScore').innerText = res.totalScore.toFixed(1);
+      document.getElementById('statMaxPossible').innerText = `Maks ${res.maxPossible.toFixed(0)}`;
+    }
+
+    // ==========================================
+    // RENDER LEMBAR HASIL & KOREKSI MANUAL
+    // ==========================================
+    function renderAllResultSections() {
+      const r = getSectionRanges();
+      document.getElementById('secResultPG').classList.toggle('hidden', r.cPG === 0);
+      document.getElementById('secResultPGK').classList.toggle('hidden', r.cPGK === 0);
+      document.getElementById('secResultBS').classList.toggle('hidden', r.cBS === 0);
+      document.getElementById('secResultEssay').classList.toggle('hidden', r.cEssay === 0);
+
+      renderResultPG();
+      renderResultPGK();
+      renderResultBS();
+      renderResultEssay();
+    }
+
+    function renderResultPG() {
+      const container = document.getElementById('gridResultPG');
+      container.innerHTML = '';
+      const r = getSectionRanges();
+      if (r.cPG === 0) return;
+
+      const perCol = 5;
+      const numCols = Math.ceil(r.cPG / perCol);
+      const colRanges = [];
+      for (let c = 0; c < numCols; c++) {
+        const s = r.startPG + c * perCol;
+        const e = Math.min(r.endPG, s + perCol - 1);
+        colRanges.push([s, e]);
+      }
+
+      colRanges.forEach(([start, end]) => {
+        const colBox = document.createElement('div');
+        colBox.className = "border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs";
+        let html = `
+          <div class="bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 border-b border-slate-200 flex justify-between">
+            <span>No (${start}-${end})</span>
+            <span>Pilihan & Kunci</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+        `;
+
+        for (let i = start; i <= end; i++) {
+          const ans = studentResponses.pg[i] || '-';
+          const key = masterKeys.pg[i];
+          const isCorrect = ans !== '-' && ans === key;
+
+          html += `
+            <div class="px-2 py-1.5 flex items-center justify-between text-xs ${ans === '-' ? 'bg-white' : (isCorrect ? 'bg-emerald-50/60' : 'bg-rose-50/60')}">
+              <span class="font-bold w-6 text-slate-700">${i}.</span>
+              <div class="flex items-center gap-1">
+                ${['A', 'B', 'C', 'D'].map(opt => {
+                  const selected = ans === opt;
+                  const isKey = key === opt;
+                  let cls = "w-6 h-6 rounded text-[11px] font-bold border transition ";
+                  if (selected && isKey) cls += "bg-emerald-600 text-white border-emerald-600";
+                  else if (selected && !isKey) cls += "bg-rose-600 text-white border-rose-600";
+                  else if (!selected && isKey) cls += "bg-white text-emerald-700 border-emerald-400 border-dashed";
+                  else cls += "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100";
+                  return `<button type="button" onclick="toggleStudentPG(${i}, '${opt}')" class="${cls}">${opt}</button>`;
+                }).join('')}
+              </div>
+              <span class="text-[10px] font-bold w-4 text-right ${ans === '-' ? 'text-slate-300' : (isCorrect ? 'text-emerald-600' : 'text-rose-600')}">
+                ${ans === '-' ? '•' : (isCorrect ? '✓' : '✗')}
+              </span>
+            </div>
+          `;
+        }
+        html += `</div>`;
+        colBox.innerHTML = html;
+        container.appendChild(colBox);
+      });
+    }
+
+    function toggleStudentPG(no, opt) {
+      studentResponses.pg[no] = studentResponses.pg[no] === opt ? '-' : opt;
+      renderResultPG();
+      recalculateAllScores();
+    }
+
+    function renderResultPGK() {
+      const container = document.getElementById('gridResultPGK');
+      container.innerHTML = '';
+      const r = getSectionRanges();
+      const sPGK = scoringConfig.stmtCountPGK || 4;
+      if (r.cPGK === 0) return;
+
+      const perCol = Math.ceil(r.cPGK / 2);
+      const colRanges = [];
+      for (let c = 0; c < 2; c++) {
+        const s = r.startPGK + c * perCol;
+        if (s <= r.endPGK) {
+          const e = Math.min(r.endPGK, s + perCol - 1);
+          colRanges.push([s, e]);
+        }
+      }
+
+      colRanges.forEach(([start, end]) => {
+        const colBox = document.createElement('div');
+        colBox.className = "border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs";
+        let html = `
+          <div class="bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-700 border-b border-slate-200 flex justify-between">
+            <span>No (${start}-${end})</span>
+            <span>Pernyataan yang Dipilih (${sPGK} Kotak)</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+        `;
+
+        for (let i = start; i <= end; i++) {
+          const ansArr = Array.isArray(studentResponses.pgk[i]) ? studentResponses.pgk[i] : [];
+          const keyArr = Array.isArray(masterKeys.pgk[i]) ? masterKeys.pgk[i] : [];
+          const isExact = ansArr.length === keyArr.length && keyArr.every(k => ansArr.includes(k));
+          const isLowConf = studentResponses.confidence[i] === 'low';
+          const stmtArr = Array.from({ length: sPGK }, (_, idx) => idx + 1);
+
+          html += `
+            <div class="px-3 py-2 flex items-center justify-between text-xs ${isLowConf ? 'bg-amber-50/90 border-l-4 border-amber-400' : (ansArr.length === 0 ? 'bg-white' : (isExact ? 'bg-emerald-50/60' : 'bg-purple-50/40'))}">
+              <span class="font-bold text-slate-700 w-9 flex items-center gap-0.5">${i}. ${isLowConf ? '<span title="Tanda ragu-ragu, silakan cek fisik" class="text-amber-600 text-[10px]">⚠</span>' : ''}</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${stmtArr.map(num => {
+                  const checked = ansArr.includes(num);
+                  const isKey = keyArr.includes(num);
+                  let cls = "px-2 py-1 rounded-md text-[11px] font-bold border flex items-center gap-1 transition ";
+                  if (checked && isKey) cls += "bg-emerald-600 text-white border-emerald-600";
+                  else if (checked && !isKey) cls += "bg-rose-600 text-white border-rose-600";
+                  else if (!checked && isKey) cls += "bg-white text-purple-700 border-purple-400 border-dashed";
+                  else cls += "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100";
+                  return `<button type="button" onclick="toggleStudentPGK(${i}, ${num})" class="${cls}">
+                    <span>${checked ? '☑' : '☐'}</span> <span>${num}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+              <span class="text-[10px] font-bold text-slate-500">Kunci: [${keyArr.join(',') || '-'}]</span>
+            </div>
+          `;
+        }
+        html += `</div>`;
+        colBox.innerHTML = html;
+        container.appendChild(colBox);
+      });
+    }
+
+    function toggleStudentPGK(no, num) {
+      if (!Array.isArray(studentResponses.pgk[no])) studentResponses.pgk[no] = [];
+      const idx = studentResponses.pgk[no].indexOf(num);
+      if (idx > -1) studentResponses.pgk[no].splice(idx, 1);
+      else studentResponses.pgk[no].push(num);
+      studentResponses.pgk[no].sort((a, b) => a - b);
+      renderResultPGK();
+      recalculateAllScores();
+    }
+
+    function renderResultBS() {
+      const container = document.getElementById('gridResultBS');
+      container.innerHTML = '';
+      const r = getSectionRanges();
+      const sBS = scoringConfig.stmtCountBS || 4;
+      if (r.cBS === 0) return;
+
+      const perCol = 5;
+      const numCols = Math.ceil(r.cBS / perCol);
+      const colRanges = [];
+      for (let c = 0; c < numCols; c++) {
+        const s = r.startBS + c * perCol;
+        const e = Math.min(r.endBS, s + perCol - 1);
+        colRanges.push([s, e]);
+      }
+
+      const stmtHeaders = Array.from({ length: sBS }, (_, idx) => `<th class="py-1.5 px-1">P.${idx + 1}</th>`).join('');
+
+      colRanges.forEach(([start, end]) => {
+        const colBox = document.createElement('div');
+        colBox.className = "border border-slate-200 rounded-xl overflow-x-auto bg-white shadow-2xs";
+        let html = `
+          <table class="w-full text-center text-[11px]">
+            <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-1.5 px-1.5 text-left">No</th>
+                ${stmtHeaders}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+        `;
+
+        for (let i = start; i <= end; i++) {
+          const ansStmts = Array.isArray(studentResponses.bs[i]) ? studentResponses.bs[i] : Array(sBS).fill('-');
+          const keyStmts = Array.isArray(masterKeys.bs[i]) ? masterKeys.bs[i] : Array(sBS).fill('B');
+          const isLowConf = studentResponses.confidence[i] === 'low';
+
+          html += `<tr class="hover:bg-slate-50 ${isLowConf ? 'bg-amber-50/90 border-l-4 border-amber-400' : ''}"><td class="py-1.5 px-1.5 font-bold text-left text-slate-700">${i}. ${isLowConf ? '<span title="Tanda ragu-ragu" class="text-amber-600">⚠</span>' : ''}</td>`;
+          for (let s = 0; s < sBS; s++) {
+            const val = ansStmts[s] || '-';
+            const key = keyStmts[s] || 'B';
+            html += `<td class="py-1 px-0.5">
+              <div class="inline-flex rounded border border-slate-200 overflow-hidden">
+                ${['B', 'S'].map(letter => {
+                  const active = val === letter;
+                  const isKey = key === letter;
+                  let bCls = "px-1.5 py-0.5 font-bold text-[10px] transition ";
+                  if (active && isKey) bCls += "bg-emerald-600 text-white";
+                  else if (active && !isKey) bCls += "bg-rose-600 text-white";
+                  else if (!active && isKey) bCls += "bg-amber-50 text-amber-800 underline";
+                  else bCls += "bg-white text-slate-400 hover:bg-slate-100";
+                  return `<button type="button" onclick="toggleStudentBS(${i}, ${s}, '${letter}')" class="${bCls}">${letter}</button>`;
+                }).join('')}
+              </div>
+            </td>`;
+          }
+          html += `</tr>`;
+        }
+        html += `</tbody></table>`;
+        colBox.innerHTML = html;
+        container.appendChild(colBox);
+      });
+    }
+
+    function toggleStudentBS(no, stmtIdx, letter) {
+      const sBS = scoringConfig.stmtCountBS || 4;
+      if (!Array.isArray(studentResponses.bs[no])) studentResponses.bs[no] = Array(sBS).fill('-');
+      studentResponses.bs[no][stmtIdx] = studentResponses.bs[no][stmtIdx] === letter ? '-' : letter;
+      renderResultBS();
+      recalculateAllScores();
+    }
+
+    function renderResultEssay() {
+      const container = document.getElementById('gridResultEssay');
+      container.innerHTML = '';
+      const r = getSectionRanges();
+      if (r.cEssay === 0) return;
+
+      for (let i = r.startEssay; i <= r.endEssay; i++) {
+        const val = studentResponses.essay[i] || 0;
+        const card = document.createElement('div');
+        card.className = "p-3 bg-teal-50/50 border border-teal-200 rounded-xl flex flex-col justify-between space-y-2";
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-xs text-teal-900">No. ${i}</span>
+            <span class="text-[10px] text-teal-600 font-semibold">Maks: ${scoringConfig.weightEssay}</span>
+          </div>
+          <input type="number" step="0.5" min="0" max="${scoringConfig.weightEssay}" value="${val}"
+            oninput="updateEssayScore(${i}, this.value)"
+            class="w-full px-2.5 py-1.5 bg-white border border-teal-300 rounded-lg text-sm font-bold text-center text-teal-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        `;
+        container.appendChild(card);
+      }
+    }
+
+    function updateEssayScore(no, val) {
+      studentResponses.essay[no] = Math.min(scoringConfig.weightEssay, Math.max(0, parseFloat(val) || 0));
+      recalculateAllScores();
+    }
+
+    // ==========================================
+    // EDITOR KUNCI JAWABAN MASTER (TAB 2)
+    // ==========================================
+    function renderAllKeyEditors() {
+      const r = getSectionRanges();
+      document.getElementById('keyBlockPG').classList.toggle('hidden', r.cPG === 0);
+      document.getElementById('keyBlockPGK').classList.toggle('hidden', r.cPGK === 0);
+      document.getElementById('keyBlockBS').classList.toggle('hidden', r.cBS === 0);
+
+      renderKeyEditorPG();
+      renderKeyEditorPGK();
+      renderKeyEditorBS();
+    }
+
+    function renderKeyEditorPG() {
+      const container = document.getElementById('keyEditorPG');
+      container.innerHTML = '';
+      const r = getSectionRanges();
+      if (r.cPG === 0) return;
+
+      const perCol = 5;
+      const numCols = Math.ceil(r.cPG / perCol);
+      const colRanges = [];
+      for (let c = 0; c < numCols; c++) {
+        const s = r.startPG + c * perCol;
+        const e = Math.min(r.endPG, s + perCol - 1);
+        colRanges.push([s, e]);
+      }
+
+      colRanges.forEach(([start, end]) => {
+        const box = document.createElement('div');
+        box.className = "border border-slate-200 rounded-xl p-2.5 bg-slate-50/50 space-y-1.5";
+        for (let i = start; i <= end; i++) {
+          const cur = masterKeys.pg[i] || 'A';
+          const row = document.createElement('div');
+          row.className = "flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200";
+          row.innerHTML = `
+            <span class="font-bold text-xs text-slate-700 w-7">${i}.</span>
+            <div class="flex gap-1">
+              ${['A', 'B', 'C', 'D'].map(opt => `
+                <button type="button" onclick="setKeyPG(${i}, '${opt}')" class="w-7 h-7 rounded-md text-xs font-bold transition ${
+                  cur === opt ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }">${opt}</button>
+              `).join('')}
+            </div>
+          `;
+          box.appendChild(row);
+        }
+        container.appendChild(box);
+      });
+    }
+
+    function setKeyPG(no, opt) {
+      masterKeys.pg[no] = opt;
+      renderKeyEditorPG();
+    }
+
+    function renderKeyEditorPGK() {
+      const container = document.getElementById('keyEditorPGK');
+      container.innerHTML = '';
+      const r = getSectionRanges();
+      const sPGK = scoringConfig.stmtCountPGK || 4;
+      if (r.cPGK === 0) return;
+
+      const perCol = Math.ceil(r.cPGK / 2);
+      const colRanges = [];
+      for (let c = 0; c < 2; c++) {
+        const s = r.startPGK + c * perCol;
+        if (s <= r.endPGK) {
+          const e = Math.min(r.endPGK, s + perCol - 1);
+          colRanges.push([s, e]);
+        }
+      }
+
+      const stmtArr = Array.from({ length: sPGK }, (_, idx) => idx + 1);
+
+      colRanges.forEach(([start, end]) => {
+        const box = document.createElement('div');
+        box.className = "border border-slate-200 rounded-xl p-3 bg-slate-50/50 space-y-1.5";
+        for (let i = start; i <= end; i++) {
+          const curArr = Array.isArray(masterKeys.pgk[i]) ? masterKeys.pgk[i] : [];
+          const row = document.createElement('div');
+          row.className = "flex items-center justify-between bg-white px-3 py-1.5 rounded-lg border border-slate-200";
+          row.innerHTML = `
+            <span class="font-bold text-xs text-slate-700 w-8">${i}.</span>
+            <div class="flex flex-wrap gap-1.5">
+              ${stmtArr.map(num => {
+                const active = curArr.includes(num);
+                return `<button type="button" onclick="toggleKeyPGK(${i}, ${num})" class="px-2.5 py-1 rounded-md text-xs font-bold border transition ${
+                  active ? 'bg-purple-600 text-white border-purple-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }">${active ? '☑' : '☐'} ${num}</button>`;
+              }).join('')}
+            </div>
+          `;
+          box.appendChild(row);
+        }
+        container.appendChild(box);
+      });
+    }
+
+    function toggleKeyPGK(no, num) {
+      if (!Array.isArray(masterKeys.pgk[no])) masterKeys.pgk[no] = [];
+      const idx = masterKeys.pgk[no].indexOf(num);
+      if (idx > -1) masterKeys.pgk[no].splice(idx, 1);
+      else masterKeys.pgk[no].push(num);
+      masterKeys.pgk[no].sort((a, b) => a - b);
+      renderKeyEditorPGK();
+    }
+
+    function renderKeyEditorBS() {
+      const container = document.getElementById('keyEditorBS');
+      container.innerHTML = '';
+      const r = getSectionRanges();
+      const sBS = scoringConfig.stmtCountBS || 4;
+      if (r.cBS === 0) return;
+
+      const perCol = 5;
+      const numCols = Math.ceil(r.cBS / perCol);
+      const colRanges = [];
+      for (let c = 0; c < numCols; c++) {
+        const s = r.startBS + c * perCol;
+        const e = Math.min(r.endBS, s + perCol - 1);
+        colRanges.push([s, e]);
+      }
+
+      const stmtHeaders = Array.from({ length: sBS }, (_, idx) => `<th class="py-1.5 px-1">P.${idx + 1}</th>`).join('');
+
+      colRanges.forEach(([start, end]) => {
+        const box = document.createElement('div');
+        box.className = "border border-slate-200 rounded-xl overflow-x-auto bg-white";
+        let html = `
+          <table class="w-full text-center text-xs">
+            <thead class="bg-amber-50 text-amber-900 font-bold border-b border-amber-200">
+              <tr>
+                <th class="py-1.5 px-2 text-left">No</th>
+                ${stmtHeaders}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+        `;
+
+        for (let i = start; i <= end; i++) {
+          const curArr = Array.isArray(masterKeys.bs[i]) ? masterKeys.bs[i] : Array(sBS).fill('B');
+          html += `<tr><td class="py-1.5 px-2 font-bold text-left text-slate-700">${i}.</td>`;
+          for (let s = 0; s < sBS; s++) {
+            const val = curArr[s] || 'B';
+            html += `<td class="py-1 px-0.5">
+              <div class="inline-flex rounded-md border border-slate-200 overflow-hidden">
+                ${['B', 'S'].map(letter => `
+                  <button type="button" onclick="setKeyBS(${i}, ${s}, '${letter}')" class="px-2 py-0.5 text-[11px] font-bold transition ${
+                    val === letter
+                      ? (letter === 'B' ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white')
+                      : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
+                  }">${letter}</button>
+                `).join('')}
+              </div>
+            </td>`;
+          }
+          html += `</tr>`;
+        }
+        html += `</tbody></table>`;
+        box.innerHTML = html;
+        container.appendChild(box);
+      });
+    }
+
+    function setKeyBS(no, stmtIdx, letter) {
+      const sBS = scoringConfig.stmtCountBS || 4;
+      if (!Array.isArray(masterKeys.bs[no])) masterKeys.bs[no] = Array(sBS).fill('B');
+      masterKeys.bs[no][stmtIdx] = letter;
+      renderKeyEditorBS();
+    }
+
+    function randomizeAllKeys() {
+      const r = getSectionRanges();
+      const sPGK = scoringConfig.stmtCountPGK || 4;
+      const sBS = scoringConfig.stmtCountBS || 4;
+      const opts = ['A', 'B', 'C', 'D'];
+      for (let i = r.startPG; i <= r.endPG; i++) {
+        masterKeys.pg[i] = opts[Math.floor(Math.random() * 4)];
+      }
+      for (let i = r.startPGK; i <= r.endPGK; i++) {
+        const picked = [];
+        for (let k = 1; k <= sPGK; k++) if (Math.random() > 0.5) picked.push(k);
+        masterKeys.pgk[i] = picked.length > 0 ? picked : [1];
+      }
+      for (let i = r.startBS; i <= r.endBS; i++) {
+        masterKeys.bs[i] = Array.from({ length: sBS }, () => (Math.random() > 0.5 ? 'B' : 'S'));
+      }
+      renderAllKeyEditors();
+      showToast("Kunci jawaban simulasi berhasil diacak.", "shuffle");
+    }
+
+    // ==========================================
+    // BACKUP, RESTORE & PROFIL KUNCI JAWABAN
+    // ==========================================
+    function syncCurrentFormToConfig() {
+      scoringConfig.countPG = Math.max(0, parseInt(document.getElementById('cfgCountPG').value) || 0);
+      scoringConfig.countPGK = Math.max(0, parseInt(document.getElementById('cfgCountPGK').value) || 0);
+      scoringConfig.countBS = Math.max(0, parseInt(document.getElementById('cfgCountBS').value) || 0);
+      scoringConfig.countEssay = Math.max(0, parseInt(document.getElementById('cfgCountEssay').value) || 0);
+
+      scoringConfig.stmtCountPGK = Math.max(1, Math.min(6, parseInt(document.getElementById('cfgStmtPGK').value) || 4));
+      scoringConfig.stmtCountBS = Math.max(1, Math.min(6, parseInt(document.getElementById('cfgStmtBS').value) || 4));
+
+      scoringConfig.weightPG = parseFloat(document.getElementById('cfgWeightPG').value) || 0;
+      scoringConfig.weightPGK = parseFloat(document.getElementById('cfgWeightPGK').value) || 0;
+      scoringConfig.weightBS = parseFloat(document.getElementById('cfgWeightBS').value) || 0;
+      scoringConfig.weightEssay = parseFloat(document.getElementById('cfgWeightEssay').value) || 0;
+      scoringConfig.partialMode = document.getElementById('cfgPartialScoring').value;
+    }
+
+    function saveKeyProfile() {
+      const nameInput = document.getElementById('keyProfileNameInput');
+      const profileName = nameInput.value.trim();
+      if (!profileName) {
+        showToast("Masukkan nama paket kunci terlebih dahulu (contoh: MTK IX).", "alert-triangle");
+        nameInput.focus();
+        return;
+      }
+
+      syncCurrentFormToConfig();
+      ensureDataStructuresForRanges();
+
+      const existingIdx = savedKeyProfiles.findIndex(p => p.name.toLowerCase() === profileName.toLowerCase());
+      const profileObj = {
+        id: existingIdx >= 0 ? savedKeyProfiles[existingIdx].id : Date.now(),
+        name: profileName,
+        updatedAt: new Date().toLocaleDateString('id-ID'),
+        config: JSON.parse(JSON.stringify(scoringConfig)),
+        keys: JSON.parse(JSON.stringify(masterKeys))
+      };
+
+      if (existingIdx >= 0) {
+        savedKeyProfiles[existingIdx] = profileObj;
+      } else {
+        savedKeyProfiles.unshift(profileObj);
+      }
+
+      localStorage.setItem('pas_akm_key_profiles_v1', JSON.stringify(savedKeyProfiles));
+      nameInput.value = '';
+      renderSavedKeyProfiles();
+      showToast(`Paket kunci "${profileName}" berhasil dibackup!`, "folder-check");
+    }
+
+    function loadKeyProfile(id) {
+      const found = savedKeyProfiles.find(p => p.id === id);
+      if (!found) return;
+
+      scoringConfig = { ...scoringConfig, ...JSON.parse(JSON.stringify(found.config)) };
+      masterKeys = JSON.parse(JSON.stringify(found.keys));
+
+      ensureDataStructuresForRanges();
+      localStorage.setItem('pas_akm_config_v2', JSON.stringify(scoringConfig));
+      localStorage.setItem('pas_akm_keys_v2', JSON.stringify(masterKeys));
+
+      syncConfigInputs();
+      renderAllKeyEditors();
+      renderAllResultSections();
+      recalculateAllScores();
+      showToast(`Paket kunci "${found.name}" berhasil dimuat!`, "check-circle");
+    }
+
+    function deleteKeyProfile(id) {
+      savedKeyProfiles = savedKeyProfiles.filter(p => p.id !== id);
+      localStorage.setItem('pas_akm_key_profiles_v1', JSON.stringify(savedKeyProfiles));
+      renderSavedKeyProfiles();
+      showToast("Paket kunci dihapus dari daftar.", "trash");
+    }
+
+    function renderSavedKeyProfiles() {
+      const container = document.getElementById('savedKeyProfilesList');
+      if (!container) return;
+
+      if (savedKeyProfiles.length === 0) {
+        container.innerHTML = `<span class="text-[11px] text-slate-400 italic">Belum ada paket tersimpan. Ketik nama paket (misal: "IPA Kelas IX") lalu klik "Simpan Paket" agar tidak perlu isi ulang.</span>`;
+        return;
+      }
+
+      container.innerHTML = savedKeyProfiles.map(p => {
+        const totalQ = (p.config.countPG || 0) + (p.config.countPGK || 0) + (p.config.countBS || 0) + (p.config.countEssay || 0);
+        return `
+          <div class="inline-flex items-center bg-white border border-indigo-200 rounded-lg overflow-hidden shadow-xs text-xs">
+            <button type="button" onclick="loadKeyProfile(${p.id})" class="px-2.5 py-1.5 hover:bg-indigo-50 text-indigo-900 font-bold flex items-center gap-1.5 transition" title="Klik untuk memakai kunci ini">
+              <i data-lucide="file-key" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>${p.name}</span>
+              <span class="text-[10px] font-normal text-slate-500">(${totalQ} soal)</span>
+            </button>
+            <button type="button" onclick="deleteKeyProfile(${p.id})" class="px-2 py-1.5 text-rose-500 hover:bg-rose-50 border-l border-slate-200 transition" title="Hapus paket">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function exportKeyBackupJSON() {
+      syncCurrentFormToConfig();
+      ensureDataStructuresForRanges();
+
+      const backupPayload = {
+        app: "KoreksiUjian_PAS_AKM",
+        exportedAt: new Date().toISOString(),
+        config: scoringConfig,
+        keys: masterKeys,
+        profiles: savedKeyProfiles
+      };
+
+      const dataStr = JSON.stringify(backupPayload, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_Kunci_Ujian_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("File backup kunci jawaban (.json) berhasil diunduh!", "download");
+    }
+
+    function importKeyBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.config || !parsed.keys) {
+            throw new Error("Format file backup tidak valid.");
+          }
+
+          scoringConfig = { ...scoringConfig, ...parsed.config };
+          masterKeys = parsed.keys;
+          if (Array.isArray(parsed.profiles)) {
+            savedKeyProfiles = parsed.profiles;
+            localStorage.setItem('pas_akm_key_profiles_v1', JSON.stringify(savedKeyProfiles));
+          }
+
+          ensureDataStructuresForRanges();
+          localStorage.setItem('pas_akm_config_v2', JSON.stringify(scoringConfig));
+          localStorage.setItem('pas_akm_keys_v2', JSON.stringify(masterKeys));
+
+          syncConfigInputs();
+          renderAllKeyEditors();
+          renderSavedKeyProfiles();
+          renderAllResultSections();
+          recalculateAllScores();
+          showToast("Backup kunci jawaban & bobot berhasil dipulihkan!", "check-circle");
+        } catch (err) {
+          showToast("Gagal memulihkan file: " + err.message, "alert-circle");
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function saveKeySettings() {
+      const valApi = document.getElementById('cfgApiKeyInput').value.trim();
+      if (!valApi) {
+        showToast("Gemini API Key wajib diisi sebelum menyimpan pengaturan!", "alert-triangle");
+        document.getElementById('cfgApiKeyInput').focus();
+        return;
+      }
+      customGeminiApiKey = valApi;
+      localStorage.setItem('pas_akm_gemini_api_key', valApi);
+      updateApiKeyUI();
+
+      syncCurrentFormToConfig();
+
+      ensureDataStructuresForRanges();
+      localStorage.setItem('pas_akm_config_v2', JSON.stringify(scoringConfig));
+      localStorage.setItem('pas_akm_keys_v2', JSON.stringify(masterKeys));
+
+      syncConfigInputs();
+      showToast("Pengaturan jumlah soal, pernyataan, kunci & bobot berhasil disimpan!", "check-check");
+      switchTab('scan');
+    }
+
+    // ==========================================
+    // REKAP & RIWAYAT NILAI SISWA
+    // ==========================================
+    function saveToHistory() {
+      const name = document.getElementById('studentNameInput').value.trim() || ('Peserta ' + (examHistory.length + 1));
+      const cls = document.getElementById('studentClassInput').value.trim() || '-';
+      const num = document.getElementById('studentNumberInput').value.trim() || '-';
+      const res = calculateDetailedScores();
+
+      const record = {
+        id: Date.now(),
+        number: num,
+        name: name,
+        className: cls,
+        scorePG: res.scorePG.toFixed(1),
+        scorePGK: res.scorePGK.toFixed(1),
+        scoreBS: res.scoreBS.toFixed(1),
+        scoreEssay: res.scoreEssay.toFixed(1),
+        totalScore: res.totalScore.toFixed(1)
+      };
+
+      examHistory.unshift(record);
+      localStorage.setItem('pas_akm_history_v1', JSON.stringify(examHistory));
+      updateRecapBadge();
+      showToast(`Nilai ${name} (${record.totalScore}) disimpan ke rekap!`, "bookmark-check");
+    }
+
+    function renderHistoryTable() {
+      const tbody = document.getElementById('historyTableBody');
+      const emptyState = document.getElementById('historyEmpty');
+      tbody.innerHTML = '';
+
+      if (examHistory.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      examHistory.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50 border-b border-slate-100 transition";
+        tr.innerHTML = `
+          <td class="py-3 px-3 font-semibold text-slate-500">${idx + 1}</td>
+          <td class="py-3 px-3 font-mono text-slate-600">${item.number}</td>
+          <td class="py-3 px-3 font-bold text-slate-800">${item.name}</td>
+          <td class="py-3 px-3 text-slate-600">${item.className}</td>
+          <td class="py-3 px-3 text-center font-semibold text-blue-700">${item.scorePG}</td>
+          <td class="py-3 px-3 text-center font-semibold text-purple-700">${item.scorePGK}</td>
+          <td class="py-3 px-3 text-center font-semibold text-amber-700">${item.scoreBS}</td>
+          <td class="py-3 px-3 text-center font-semibold text-teal-700">${item.scoreEssay}</td>
+          <td class="py-3 px-3 text-center">
+            <span class="inline-block px-2.5 py-1 rounded-lg font-black text-xs ${
+              parseFloat(item.totalScore) >= 75 ? 'bg-emerald-100 text-emerald-800' : (parseFloat(item.totalScore) >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800')
+            }">${item.totalScore}</span>
+          </td>
+          <td class="py-3 px-3 text-center">
+            <button onclick="deleteHistoryItem(${item.id})" class="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50" title="Hapus">
+              <i data-lucide="trash" class="w-4 h-4"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      lucide.createIcons();
+    }
+
+    function deleteHistoryItem(id) {
+      examHistory = examHistory.filter(x => x.id !== id);
+      localStorage.setItem('pas_akm_history_v1', JSON.stringify(examHistory));
+      renderHistoryTable();
+      updateRecapBadge();
+      showToast("Data peserta dihapus.", "trash");
+    }
+
+    function clearHistory() {
+      if (examHistory.length === 0) return;
+      examHistory = [];
+      localStorage.removeItem('pas_akm_history_v1');
+      renderHistoryTable();
+      updateRecapBadge();
+      showToast("Semua data rekap telah dibersihkan.", "trash-2");
+    }
+
+    function updateRecapBadge() {
+      document.getElementById('recapBadge').innerText = examHistory.length;
+    }
+
+    function exportHistoryCSV() {
+      if (examHistory.length === 0) {
+        showToast("Belum ada data untuk diekspor.", "info");
+        return;
+      }
+
+      let csv = "No,No Peserta,Nama Peserta,Kelas,Skor PG (1-20),Skor PGK (21-30),Skor Benar/Salah (31-45),Skor Uraian (46-50),Nilai Akhir\n";
+      examHistory.forEach((r, idx) => {
+        csv += `${idx + 1},"${r.number}","${r.name}","${r.className}",${r.scorePG},${r.scorePGK},${r.scoreBS},${r.scoreEssay},${r.totalScore}\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `Rekap_Nilai_PAS_AKM_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast("File CSV Rekap Nilai berhasil diunduh!", "download");
+    }
+
+    // Modal & Toast Helpers
+    function showFormatGuideModal() {
+      document.getElementById('formatGuideModal').classList.remove('hidden');
+    }
+    function closeFormatGuideModal() {
+      document.getElementById('formatGuideModal').classList.add('hidden');
+    }
+
+    function showToast(msg, icon = 'info') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastMsg.innerText = msg;
+      toastIcon.setAttribute('data-lucide', icon);
+      lucide.createIcons();
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3500);
+    }
+
+    window.onload = function () {
+      initApp();
+    };
+  </script>
+</body>
+</html>
